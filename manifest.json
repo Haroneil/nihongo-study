@@ -1,0 +1,17 @@
+{
+  "name": "にほんご ゼロから｜N5–N1 離線日文學習",
+  "short_name": "にほんごN5-N1",
+  "description": "從零開始到 N1 的完全離線日文學習網頁",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#e11d48",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
