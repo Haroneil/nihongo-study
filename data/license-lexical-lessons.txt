@@ -1,0 +1,29 @@
+NihongoAI · 詞條例句及用法資料
+
+例句卡按來源顯示日文、譯文語言及出處。例句連結指向詞條層級；多義詞未必每個意思都有例句。語料例句中的假名以 UniDic／MeCab 自動標注，可同詞條嘅辭典讀音對照。
+
+Tatoeba Project
+日本語原句及直接相連嘅粵語、中文或英文譯句均註明各自句子編號及供稿者。作者及編輯歷史可在對應 Tatoeba 句子頁面查閱。使用文字資料，沒有收錄 Tatoeba 錄音。挑選、斷詞、標注假名，中文按需要轉繁體。
+https://tatoeba.org/en/downloads
+https://en.wiki.tatoeba.org/articles/show/using-the-tatoeba-corpus
+CC BY 2.0 FR · https://creativecommons.org/licenses/by/2.0/fr/
+
+田中語料庫
+Yasuhito Tanaka 及參與編寫、維護語料的學生與編者。標有「2008 公有領域版」嘅語句來自 EDRDG 留存嘅 examples_pd.gz；這個版本係公有領域發行本。網站選取日英句對、配對詞條、標注假名並保留該版本例句編號。
+https://www.edrdg.org/wiki/Tanaka_Corpus.html
+https://www.edrdg.org/pub/Nihongo/examples_pd.gz
+
+京都文章日英語料
+Japanese-English Bilingual Corpus of Wikipedia's Kyoto Articles（NICT、Wikipedia 貢獻者）／Graham Neubig，The Kyoto Free Translation Task，KFTT 1.0。保留日英句對、分檔名及來源行號。配對詞條及日語讀音由本站自動處理。以書面歷史、地理、文化敘述為主。
+https://www.phontron.com/kftt/
+https://www.phontron.com/kftt/download/kftt-data-1.0.tar.gz
+CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/
+
+Tomoshi 辭典開放資料（版本 v2026-11-16）
+詞語嘅近義、語體、用法、搭配、自他動詞及表記解說取自 Tomoshi（Y1Z）嘅繁體中文開放資料。相關資料表為 cn_contrast_zhtw、word_relations_analysis_zhtw、verb_pairs_note_zhtw、zh_variant_note_zhtw。資料源自 JMdict（James William Breen 及 Electronic Dictionary Research and Development Group）；解說及增補 © Y1Z。本站按詞條 ID、寫法及讀音挑選、節錄、整理欄位，連結站內詞條並補上朗讀。此部分改編沿用 CC BY-SA 4.0。
+https://github.com/tomoshi-app/tomoshi-dict-data/releases/tag/v2026-11-16
+https://github.com/tomoshi-app/tomoshi-dict-data/blob/main/NOTICE.md
+https://www.edrdg.org/edrdg/licence.html
+CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/
+
+其他開放語料會喺各例句卡分別列明原作者、來源網址及授權。本站原創例句會另作標示。

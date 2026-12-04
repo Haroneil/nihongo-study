@@ -1,0 +1,1959 @@
+/* にほんご ゼロから v3.0.0 - Main Application Logic */
+(function () {
+  "use strict";
+
+  const APP_VER = "v3.0.0";
+  const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
+  const VOCAB_PAGE = 60;
+  const GRAMMAR_PAGE = 50;
+
+  // Extend normalizeState so masteredKanji persists cleanly across reloads & imports
+  const _origNormalize = window.normalizeState;
+  window.normalizeState = function (parsed) {
+    const base = _origNormalize(parsed);
+    const p = parsed && typeof parsed === "object" ? parsed : {};
+    base.masteredKanji = Array.isArray(p.masteredKanji) ? p.masteredKanji : [];
+    return base;
+  };
+  try {
+    const rawSaved = localStorage.getItem(STORAGE_KEY);
+    if (rawSaved) state = window.normalizeState(JSON.parse(rawSaved));
+    else state.masteredKanji = state.masteredKanji || [];
+  } catch (e) {
+    state.masteredKanji = state.masteredKanji || [];
+  }
+
+  // ---- HTML & Ruby helpers ----
+  const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+  }
+
+  const RUBY_RE = /([^\s\[\]ぁ-ゖァ-ヺー。、！？「」（）()，,＿_]+)\[([^\]]+)\]/g;
+  function renderRuby(input) {
+    const str = String(input == null ? "" : input);
+    let out = "";
+    let last = 0;
+    for (const m of str.matchAll(RUBY_RE)) {
+      out += esc(str.slice(last, m.index));
+      out += `<ruby>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>`;
+      last = m.index + m[0].length;
+    }
+    out += esc(str.slice(last));
+    return out;
+  }
+
+  function stripRuby(input) {
+    return String(input == null ? "" : input).replace(/\[[^\]]*\]/g, "");
+  }
+
+  function cleanVocabSpeak(v) {
+    return String(v.jp || v.kana || "").replace(/\s*\([^)]*\)/g, "").trim();
+  }
+
+  function debounce(fn, ms) {
+    let t = null;
+    return function (...args) {
+      clearTimeout(t);
+      t = setTimeout(() => fn.apply(this, args), ms);
+    };
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  // ---- In-memory data cache & lazy loaders ----
+  const memCache = new Map();
+  function fetchJSON(url) {
+    if (memCache.has(url)) return memCache.get(url);
+    const p = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .catch((err) => {
+        memCache.delete(url);
+        throw err;
+      });
+    memCache.set(url, p);
+    return p;
+  }
+
+  let dataManifest = null;
+  const vocabByLevel = {};
+  const grammarByLevel = {};
+  const exByLevel = {};
+
+  async function ensureManifest() {
+    if (!dataManifest) {
+      try {
+        dataManifest = await fetchJSON("./data/manifest.json");
+      } catch (e) {
+        dataManifest = null;
+      }
+    }
+    return dataManifest;
+  }
+
+  async function ensureVocab(lv) {
+    const levels = lv === "ALL" ? LEVELS : [lv];
+    await Promise.all(
+      levels.map(async (L) => {
+        if (vocabByLevel[L]) return;
+        const arr = await fetchJSON(`./data/vocab_${L.toLowerCase()}.json`);
+        vocabByLevel[L] = arr.map((it) => (it.level ? it : Object.assign({ level: L }, it)));
+      })
+    );
+  }
+
+  async function ensureGrammar(lv) {
+    const levels = lv === "ALL" ? LEVELS : [lv];
+    await Promise.all(
+      levels.map(async (L) => {
+        if (grammarByLevel[L]) return;
+        const arr = await fetchJSON(`./data/grammar_${L.toLowerCase()}.json`);
+        grammarByLevel[L] = arr.map((it) => (it.level ? it : Object.assign({ level: L }, it)));
+      })
+    );
+  }
+
+  async function ensureExercises(lv) {
+    const levels = lv === "ALL" ? LEVELS : [lv];
+    await Promise.all(
+      levels.map(async (L) => {
+        if (exByLevel[L]) return;
+        const arr = await fetchJSON(`./data/exercises_${L.toLowerCase()}.json`);
+        exByLevel[L] = arr.map((it) => Object.assign({ level: L }, it));
+      })
+    );
+  }
+
+  // ---- Voice Engine Selector & Modal Backdrop Dismissal ----
+  const engineSelect = document.getElementById("engineSelect");
+  if (engineSelect) {
+    engineSelect.value = state.speechEngine || "system";
+    document.getElementById("openVoiceModalBtn")?.addEventListener("click", () => {
+      engineSelect.value = state.speechEngine || "system";
+    });
+    engineSelect.addEventListener("change", () => {
+      state.speechEngine = engineSelect.value === "offline" ? "offline" : "system";
+      saveState();
+      if (state.speechEngine === "offline") {
+        showToast("已切換為離線語音（如未下載語音包會自動退回系統語音）");
+      }
+    });
+  }
+
+  document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+    bd.addEventListener("click", (e) => {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      document.querySelectorAll(".modal-backdrop.open").forEach((bd) => bd.classList.remove("open"));
+    }
+  });
+
+  // Global delegated click for any [data-speak] element
+  document.addEventListener("click", (e) => {
+    const spBtn = e.target.closest("[data-speak]");
+    if (spBtn) {
+      e.stopPropagation();
+      speakJP(spBtn.dataset.speak);
+    }
+  });
+
+  // ---- Stroke Order Modal (KanjiVG) ----
+  const strokeModal = document.getElementById("strokeModal");
+  const strokeSvg = document.getElementById("strokeSvg");
+  const strokeTitle = document.getElementById("strokeTitle");
+  const strokeMeta = document.getElementById("strokeMeta");
+  const strokeChars = document.getElementById("strokeChars");
+  let activeStrokeChar = "あ";
+  let strokeTimers = [];
+
+  const KANA_VARIANTS = {
+    ka: ["が", "ガ"], ki: ["ぎ", "ギ"], ku: ["ぐ", "グ"], ke: ["げ", "ゲ"], ko: ["ご", "ゴ"],
+    sa: ["ざ", "ザ"], shi: ["じ", "ジ"], su: ["ず", "ズ"], se: ["ぜ", "ゼ"], so: ["ぞ", "ゾ"],
+    ta: ["だ", "ダ"], chi: ["ぢ", "ヂ"], tsu: ["づ", "ヅ", "っ", "ッ"], te: ["で", "デ"], to: ["ど", "ド"],
+    ha: ["ば", "バ", "ぱ", "パ"], hi: ["び", "ビ", "ぴ", "ピ"], fu: ["ぶ", "ブ", "ぷ", "プ"],
+    he: ["べ", "ベ", "ぺ", "ペ"], ho: ["ぼ", "ボ", "ぽ", "ポ"],
+    ya: ["ゃ", "ャ"], yu: ["ゅ", "ュ"], yo: ["ょ", "ョ"]
+  };
+
+  function clearStrokeTimers() {
+    strokeTimers.forEach((t) => clearTimeout(t));
+    strokeTimers = [];
+  }
+
+  async function openStrokeModal(kanaItem) {
+    strokeModal.classList.add("open");
+    strokeTitle.textContent = `筆順動畫：${kanaItem.hira} / ${kanaItem.kata} (${kanaItem.romaji})`;
+    strokeMeta.textContent = "載入筆順資料中…";
+    strokeSvg.innerHTML = "";
+    try {
+      const kvg = await fetchJSON("./data/kanjivg.json");
+      const glyphs = (kvg && kvg.glyphs) || {};
+      const candidates = [kanaItem.hira, kanaItem.kata, ...(KANA_VARIANTS[kanaItem.id] || [])]
+        .filter((ch, idx, a) => ch && glyphs[ch] && a.indexOf(ch) === idx);
+      activeStrokeChar = kanaMode === "katakana" && glyphs[kanaItem.kata] ? kanaItem.kata : candidates[0] || kanaItem.hira;
+
+      strokeChars.innerHTML = candidates
+        .map((ch) => `<button type="button" class="cat-pill ${ch === activeStrokeChar ? "active" : ""}" data-stroke-ch="${esc(ch)}">${esc(ch)}</button>`)
+        .join("");
+      drawStrokeGlyph(glyphs[activeStrokeChar], activeStrokeChar);
+    } catch (err) {
+      strokeMeta.textContent = "未能讀取筆順資料，請確認網路或快取狀態。";
+    }
+  }
+
+  function drawStrokeGlyph(glyph, ch) {
+    clearStrokeTimers();
+    if (!glyph || !Array.isArray(glyph.paths)) {
+      strokeSvg.innerHTML = "";
+      strokeMeta.textContent = `暫無「${ch}」的筆順資料。`;
+      return;
+    }
+    const NS = "http://www.w3.org/2000/svg";
+    strokeSvg.innerHTML =
+      `<line x1="54.5" y1="4" x2="54.5" y2="105" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="3,3"/>` +
+      `<line x1="4" y1="54.5" x2="105" y2="54.5" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="3,3"/>`;
+
+    const animPaths = [];
+    glyph.paths.forEach((d, idx) => {
+      const bg = document.createElementNS(NS, "path");
+      bg.setAttribute("d", d);
+      bg.setAttribute("fill", "none");
+      bg.setAttribute("stroke", "#e2e8f0");
+      bg.setAttribute("stroke-width", "4.2");
+      bg.setAttribute("stroke-linecap", "round");
+      bg.setAttribute("stroke-linejoin", "round");
+      strokeSvg.appendChild(bg);
+
+      const fg = document.createElementNS(NS, "path");
+      fg.setAttribute("d", d);
+      fg.setAttribute("fill", "none");
+      fg.setAttribute("stroke", "#e11d48");
+      fg.setAttribute("stroke-width", "4.2");
+      fg.setAttribute("stroke-linecap", "round");
+      fg.setAttribute("stroke-linejoin", "round");
+      strokeSvg.appendChild(fg);
+      animPaths.push(fg);
+
+      const m = /^M\s*([0-9.]+)[,\s]+([0-9.]+)/i.exec(d);
+      if (m) {
+        const lbl = document.createElementNS(NS, "text");
+        lbl.setAttribute("x", String(Math.max(4, parseFloat(m[1]) - 5)));
+        lbl.setAttribute("y", String(Math.max(10, parseFloat(m[2]) - 3)));
+        lbl.setAttribute("font-size", "7.5");
+        lbl.setAttribute("font-weight", "700");
+        lbl.setAttribute("fill", "#64748b");
+        lbl.textContent = String(idx + 1);
+        strokeSvg.appendChild(lbl);
+      }
+    });
+
+    let delay = 80;
+    animPaths.forEach((p) => {
+      let len = 160;
+      try { len = Math.ceil(p.getTotalLength()) + 4; } catch (e) {}
+      p.style.strokeDasharray = String(len);
+      p.style.strokeDashoffset = String(len);
+      p.style.transition = "none";
+      const dur = Math.min(750, Math.max(280, Math.round(len * 4.2)));
+      strokeTimers.push(
+        setTimeout(() => {
+          p.style.transition = `stroke-dashoffset ${dur}ms ease-in-out`;
+          p.style.strokeDashoffset = "0";
+        }, delay)
+      );
+      delay += dur + 140;
+    });
+
+    strokeMeta.textContent = `「${ch}」共 ${glyph.paths.length} 畫 · 資料來源：KanjiVG (CC BY-SA 3.0)`;
+  }
+
+  document.getElementById("detailStrokeBtn")?.addEventListener("click", () => {
+    const item = VALID_KANA.find((k) => k.id === selectedKanaId) || VALID_KANA[0];
+    if (item) openStrokeModal(item);
+  });
+  strokeChars?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-stroke-ch]");
+    if (!btn) return;
+    activeStrokeChar = btn.dataset.strokeCh;
+    strokeChars.querySelectorAll("[data-stroke-ch]").forEach((b) => b.classList.toggle("active", b === btn));
+    speakJP(activeStrokeChar);
+    const kvg = await fetchJSON("./data/kanjivg.json");
+    drawStrokeGlyph(kvg.glyphs[activeStrokeChar], activeStrokeChar);
+  });
+  document.getElementById("strokeReplayBtn")?.addEventListener("click", async () => {
+    const kvg = await fetchJSON("./data/kanjivg.json");
+    if (kvg && kvg.glyphs) drawStrokeGlyph(kvg.glyphs[activeStrokeChar], activeStrokeChar);
+  });
+  document.getElementById("strokeCloseBtn")?.addEventListener("click", () => {
+    clearStrokeTimers();
+    strokeModal.classList.remove("open");
+  });
+
+  // ---- TAB 2: VOCABULARY (N5-N1) ----
+  const POS_LABELS = {
+    noun: "名詞", verb: "動詞", adjective: "い形容詞", "i-adjective": "い形容詞",
+    "na-adjective": "な形容詞", adverb: "副詞", expression: "慣用表達", counter: "量詞",
+    pronoun: "代名詞", conjunction: "接續詞", particle: "助詞", adnominal: "連體詞", interjection: "感嘆詞"
+  };
+  const BUILTIN_CATS = [
+    { id: "greetings", label: "日常問候" },
+    { id: "daily", label: "日常生活" },
+    { id: "business", label: "職場商務" }
+  ];
+
+  let vocabFiltered = [];
+  let vocabShown = VOCAB_PAGE;
+  let catsLoaded = false;
+
+  async function initVocabCategories() {
+    if (catsLoaded) return;
+    const sel = document.getElementById("vocabCatSelect");
+    if (!sel) return;
+    let extCats = [];
+    try {
+      extCats = await fetchJSON("./data/categories.json");
+    } catch (e) {}
+    const seen = new Set(["all"]);
+    const merged = [...BUILTIN_CATS, ...extCats].filter((c) => {
+      if (!c || !c.id || seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
+    sel.innerHTML =
+      '<option value="all">全部主題</option>' +
+      merged.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join("");
+    sel.value = vocabCat;
+    catsLoaded = true;
+  }
+
+  function getCombinedVocab(lv) {
+    const base = lv === "ALL" ? VOCAB_DATA : VOCAB_DATA.filter((v) => v.level === lv);
+    const ext =
+      lv === "ALL"
+        ? LEVELS.flatMap((L) => vocabByLevel[L] || [])
+        : vocabByLevel[lv] || [];
+    return base.concat(ext);
+  }
+
+  async function refreshVocab(resetPage = true) {
+    const grid = document.getElementById("vocabGrid");
+    const countEl = document.getElementById("vocabCount");
+    const moreBtn = document.getElementById("vocabMoreBtn");
+    if (!grid) return;
+    if (resetPage) vocabShown = VOCAB_PAGE;
+
+    initVocabCategories();
+    try {
+      await ensureVocab(vocabLevel);
+    } catch (e) {
+      showToast("離線狀態下部分詞庫未能載入，現顯示內建詞彙。");
+    }
+
+    const q = vocabQuery.trim().toLowerCase();
+    const all = getCombinedVocab(vocabLevel);
+    vocabFiltered = all.filter((v) => {
+      if (vocabCat !== "all") {
+        const matchCat = v.cat === vocabCat || (Array.isArray(v.cats) && v.cats.includes(vocabCat));
+        if (!matchCat) return false;
+      }
+      if (!q) return true;
+      return (
+        (v.jp && v.jp.toLowerCase().includes(q)) ||
+        (v.kana && v.kana.toLowerCase().includes(q)) ||
+        (v.romaji && v.romaji.toLowerCase().includes(q)) ||
+        (v.meaning && v.meaning.toLowerCase().includes(q)) ||
+        (v.en && v.en.toLowerCase().includes(q))
+      );
+    });
+
+    renderVocabSlice(grid, countEl, moreBtn);
+  }
+
+  function renderVocabSlice(grid, countEl, moreBtn) {
+    const total = vocabFiltered.length;
+    const slice = vocabFiltered.slice(0, vocabShown);
+    const masSet = new Set(state.masteredVocab);
+
+    if (countEl) {
+      countEl.textContent =
+        total > slice.length
+          ? `共 ${total.toLocaleString()} 個詞彙（顯示前 ${slice.length.toLocaleString()} 個）`
+          : `共 ${total.toLocaleString()} 個詞彙`;
+    }
+
+    if (!total) {
+      grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--text-muted); text-align:center;">找不到相符的詞彙，請試試其他關鍵字或篩選條件。</div>';
+      if (moreBtn) moreBtn.style.display = "none";
+      return;
+    }
+
+    grid.innerHTML = slice
+      .map((v) => {
+        const isMas = masSet.has(v.id);
+        const posLabel = v.pos ? POS_LABELS[v.pos] || v.pos : "";
+        const showNote = v.note && v.note !== "日常用語" ? v.note : "";
+        const exHtml = Array.isArray(v.ex) && v.ex.length
+          ? `<div class="ex-block">${v.ex
+              .slice(0, 1)
+              .map(
+                (ex) =>
+                  `<div class="ex-jp">${renderRuby(ex[0])}<button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex[0]))}" title="朗讀例句">🔊</button></div>` +
+                  (ex[1] ? `<div class="ex-zh">${esc(ex[1])}</div>` : "")
+              )
+              .join("")}</div>`
+          : "";
+        return `
+          <article class="vocab-card ${isMas ? "mastered" : ""}" data-vid="${esc(v.id)}">
+            <div>
+              <div class="vocab-top">
+                <div>
+                  <p class="vocab-jp">${esc(v.jp)}</p>
+                  <div class="vocab-kana">${esc(v.kana)}${posLabel ? `<span class="pos-tag">${esc(posLabel)}</span>` : ""}</div>
+                  ${v.romaji ? `<div class="vocab-romaji">${esc(v.romaji)}</div>` : ""}
+                </div>
+                <span class="jlpt-badge jlpt-${esc(v.level)}">${esc(v.level)}</span>
+              </div>
+              <div class="vocab-meaning">${esc(v.meaning)}</div>
+              ${v.en ? `<div class="vocab-en">${esc(v.en)}</div>` : ""}
+              ${showNote ? `<div class="vocab-note">💡 ${esc(showNote)}</div>` : ""}
+              ${exHtml}
+            </div>
+            <div class="vocab-actions">
+              <button type="button" class="icon-btn" data-speak="${esc(cleanVocabSpeak(v))}">🔊 發音</button>
+              <button type="button" class="icon-btn ${isMas ? "learned" : ""}" data-master-vocab="${esc(v.id)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
+            </div>
+          </article>`;
+      })
+      .join("");
+
+    if (moreBtn) {
+      if (vocabShown < total) {
+        moreBtn.style.display = "inline-flex";
+        moreBtn.textContent = `顯示更多（剩餘 ${(total - vocabShown).toLocaleString()} 個）`;
+      } else {
+        moreBtn.style.display = "none";
+      }
+    }
+  }
+
+  document.getElementById("vocabLevels")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-level]");
+    if (!btn) return;
+    vocabLevel = btn.dataset.level;
+    document.querySelectorAll("#vocabLevels [data-level]").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshVocab(true);
+  });
+  document.getElementById("vocabCatSelect")?.addEventListener("change", (e) => {
+    vocabCat = e.target.value;
+    refreshVocab(true);
+  });
+  document.getElementById("vocabSearch")?.addEventListener(
+    "input",
+    debounce((e) => {
+      vocabQuery = e.target.value;
+      refreshVocab(true);
+    }, 150)
+  );
+  document.getElementById("vocabMoreBtn")?.addEventListener("click", () => {
+    vocabShown += VOCAB_PAGE;
+    renderVocabSlice(
+      document.getElementById("vocabGrid"),
+      document.getElementById("vocabCount"),
+      document.getElementById("vocabMoreBtn")
+    );
+  });
+  document.getElementById("vocabGrid")?.addEventListener("click", (e) => {
+    const mBtn = e.target.closest("[data-master-vocab]");
+    if (!mBtn) return;
+    const id = mBtn.dataset.masterVocab;
+    const idx = state.masteredVocab.indexOf(id);
+    const nowMas = idx < 0;
+    if (nowMas) state.masteredVocab.push(id);
+    else state.masteredVocab.splice(idx, 1);
+    mBtn.classList.toggle("learned", nowMas);
+    mBtn.textContent = nowMas ? "✓ 已掌握" : "標記掌握";
+    mBtn.closest(".vocab-card")?.classList.toggle("mastered", nowMas);
+    saveState();
+  });
+
+  // ---- TAB 3: GRAMMAR (N5-N1 + Deep Dives) ----
+  let grammarMode = "patterns";
+  let grammarFiltered = [];
+  let grammarShown = GRAMMAR_PAGE;
+  let grammarDeepData = null;
+
+  function getCombinedGrammar(lv) {
+    const base = lv === "ALL" ? GRAMMAR_DATA : GRAMMAR_DATA.filter((g) => g.level === lv);
+    const ext =
+      lv === "ALL"
+        ? LEVELS.flatMap((L) => grammarByLevel[L] || [])
+        : grammarByLevel[lv] || [];
+    return base.concat(ext);
+  }
+
+  async function refreshGrammar(resetPage = true) {
+    const grid = document.getElementById("grammarGrid");
+    const deepEl = document.getElementById("grammarDeep");
+    const countEl = document.getElementById("grammarCount");
+    const moreBtn = document.getElementById("grammarMoreBtn");
+    if (!grid || !deepEl) return;
+    if (resetPage) grammarShown = GRAMMAR_PAGE;
+
+    const q = grammarQuery.trim().toLowerCase();
+
+    if (grammarMode === "deep") {
+      grid.style.display = "none";
+      if (moreBtn) moreBtn.style.display = "none";
+      deepEl.style.display = "block";
+      try {
+        if (!grammarDeepData) grammarDeepData = await fetchJSON("./data/grammar_deep.json");
+      } catch (e) {
+        deepEl.innerHTML = '<div class="card" style="color:var(--text-muted);">離線狀態下未能讀取深化專題資料。</div>';
+        return;
+      }
+      const list = (grammarDeepData || []).filter((d) => {
+        if (grammarLevel !== "ALL" && d.level !== grammarLevel) return false;
+        if (!q) return true;
+        const hay = [
+          d.title, d.intro, ...(d.goals || []),
+          ...(d.secs || []).flatMap((s) => [s.t, s.b, ...(s.ex || []).map((x) => x.join(" "))])
+        ].join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+      if (countEl) countEl.textContent = `共 ${list.length} 篇深化專題`;
+      if (!list.length) {
+        deepEl.innerHTML = '<div class="card" style="color:var(--text-muted); text-align:center;">此等級或關鍵字下暫無相符的深化專題（專題主要涵蓋 N2–N1 易混淆句型）。</div>';
+        return;
+      }
+      deepEl.innerHTML = list
+        .map((d) => {
+          const secsHtml = (d.secs || [])
+            .map((s) => {
+              const tbl =
+                Array.isArray(s.tb) && s.tb.length
+                  ? `<table><thead><tr>${(s.h || []).map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${s.tb
+                      .map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`)
+                      .join("")}</tbody></table>`
+                  : "";
+              const exs = (s.ex || [])
+                .map(
+                  (ex) =>
+                    `<div class="ex-block"><div class="ex-jp">${renderRuby(ex[0])}<button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex[0]))}" title="朗讀">🔊</button></div>` +
+                    `<div class="ex-zh">${esc(ex[1] || "")}${ex[2] ? ` <span style="opacity:0.8">（${esc(ex[2])}）</span>` : ""}</div></div>`
+                )
+                .join("");
+              return `<div style="margin-top:12px;"><h4 style="margin:0 0 4px; font-size:15px;">${esc(s.t)}</h4><p style="margin:0 0 6px; font-size:13px; color:var(--text-muted);">${esc(s.b)}</p>${tbl}${exs}</div>`;
+            })
+            .join("");
+          return `<details><summary><span class="jlpt-badge jlpt-${esc(d.level)}" style="margin-right:8px;">${esc(d.level)}</span>${esc(d.title)}</summary><p style="margin:8px 0 4px; font-size:13px; color:var(--text-muted);">${esc(d.intro)}</p>${secsHtml}</details>`;
+        })
+        .join("");
+      return;
+    }
+
+    deepEl.style.display = "none";
+    grid.style.display = "";
+    try {
+      await ensureGrammar(grammarLevel);
+    } catch (e) {
+      showToast("離線狀態下部分文法庫未能載入，現顯示內建句型。");
+    }
+
+    const all = getCombinedGrammar(grammarLevel);
+    grammarFiltered = all.filter((g) => {
+      if (!q) return true;
+      const exStr = Array.isArray(g.ex)
+        ? g.ex.map((x) => x.join(" ")).join(" ")
+        : `${g.exJp || ""} ${g.exZh || ""} ${g.exRomaji || ""}`;
+      const aliasStr = Array.isArray(g.alias) ? g.alias.join(" ") : "";
+      return (
+        (g.pattern && g.pattern.toLowerCase().includes(q)) ||
+        (g.form && g.form.toLowerCase().includes(q)) ||
+        (g.meaning && g.meaning.toLowerCase().includes(q)) ||
+        (g.exp && g.exp.toLowerCase().includes(q)) ||
+        aliasStr.toLowerCase().includes(q) ||
+        exStr.toLowerCase().includes(q)
+      );
+    });
+
+    renderGrammarSlice(grid, countEl, moreBtn);
+  }
+
+  function renderGrammarSlice(grid, countEl, moreBtn) {
+    const total = grammarFiltered.length;
+    const slice = grammarFiltered.slice(0, grammarShown);
+    const masSet = new Set(state.masteredGrammar);
+
+    if (countEl) {
+      countEl.textContent =
+        total > slice.length
+          ? `共 ${total.toLocaleString()} 條句型（顯示前 ${slice.length.toLocaleString()} 條）`
+          : `共 ${total.toLocaleString()} 條句型`;
+    }
+
+    if (!total) {
+      grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--text-muted); text-align:center;">找不到相符的文法句型。</div>';
+      if (moreBtn) moreBtn.style.display = "none";
+      return;
+    }
+
+    grid.innerHTML = slice
+      .map((g) => {
+        const isMas = masSet.has(g.id);
+        const examples = Array.isArray(g.ex) && g.ex.length
+          ? g.ex.slice(0, 2).map((x) => ({ jp: x[0], zh: x[1] || "", romaji: "" }))
+          : g.exJp
+          ? [{ jp: g.exJp, zh: g.exZh || "", romaji: g.exRomaji || "" }]
+          : [];
+        const firstSpeak = examples.length ? stripRuby(examples[0].jp) : g.pattern.replace(/[〜~～]/g, "");
+        const exHtml = examples
+          .map(
+            (ex) => `
+            <div class="grammar-example">
+              <div class="grammar-ex-jp">${renderRuby(ex.jp)} <button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex.jp))}" title="朗讀例句">🔊</button></div>
+              ${ex.romaji ? `<div style="color:var(--text-muted); font-size:12px;">${esc(ex.romaji)}</div>` : ""}
+              <div>${esc(ex.zh)}</div>
+            </div>`
+          )
+          .join("");
+        const mistHtml =
+          Array.isArray(g.mist) && g.mist.length
+            ? `<div class="grammar-mist">⚠ 注意：${esc(g.mist[0])}</div>`
+            : "";
+
+        return `
+          <article class="grammar-card ${isMas ? "mastered" : ""}" data-gid="${esc(g.id)}">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div class="grammar-pattern">${esc(g.pattern)}</div>
+                <span class="jlpt-badge jlpt-${esc(g.level)}">${esc(g.level)}</span>
+              </div>
+              ${g.form ? `<div><span class="grammar-form">接續：${esc(g.form)}</span></div>` : ""}
+              <div style="font-weight:700; font-size:15px;">${esc(g.meaning)}</div>
+              ${g.exp ? `<div class="grammar-exp">${esc(g.exp)}</div>` : ""}
+              ${mistHtml}
+              ${exHtml}
+            </div>
+            <div class="vocab-actions">
+              <button type="button" class="icon-btn" data-speak="${esc(firstSpeak)}">🔊 讀例句</button>
+              <button type="button" class="icon-btn ${isMas ? "learned" : ""}" data-master-grammar="${esc(g.id)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
+            </div>
+          </article>`;
+      })
+      .join("");
+
+    if (moreBtn) {
+      if (grammarShown < total) {
+        moreBtn.style.display = "inline-flex";
+        moreBtn.textContent = `顯示更多（剩餘 ${total - grammarShown} 條）`;
+      } else {
+        moreBtn.style.display = "none";
+      }
+    }
+  }
+
+  document.getElementById("grammarLevels")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-glevel]");
+    if (!btn) return;
+    grammarLevel = btn.dataset.glevel;
+    document.querySelectorAll("#grammarLevels [data-glevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshGrammar(true);
+  });
+  document.getElementById("grammarModeSwitch")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-gmode]");
+    if (!btn) return;
+    grammarMode = btn.dataset.gmode;
+    document.querySelectorAll("#grammarModeSwitch [data-gmode]").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshGrammar(true);
+  });
+  document.getElementById("grammarSearch")?.addEventListener(
+    "input",
+    debounce((e) => {
+      grammarQuery = e.target.value;
+      refreshGrammar(true);
+    }, 150)
+  );
+  document.getElementById("grammarMoreBtn")?.addEventListener("click", () => {
+    grammarShown += GRAMMAR_PAGE;
+    renderGrammarSlice(
+      document.getElementById("grammarGrid"),
+      document.getElementById("grammarCount"),
+      document.getElementById("grammarMoreBtn")
+    );
+  });
+  document.getElementById("grammarGrid")?.addEventListener("click", (e) => {
+    const mBtn = e.target.closest("[data-master-grammar]");
+    if (!mBtn) return;
+    const id = mBtn.dataset.masterGrammar;
+    const idx = state.masteredGrammar.indexOf(id);
+    const nowMas = idx < 0;
+    if (nowMas) state.masteredGrammar.push(id);
+    else state.masteredGrammar.splice(idx, 1);
+    mBtn.classList.toggle("learned", nowMas);
+    mBtn.textContent = nowMas ? "✓ 已掌握" : "標記掌握";
+    mBtn.closest(".grammar-card")?.classList.toggle("mastered", nowMas);
+    saveState();
+  });
+
+  // ---- TAB 4: VERB CONJUGATION ----
+  const VERB_FORM_LABELS = [
+    ["dictionary", "辭書形（原形）"],
+    ["masu", "ます形（禮貌現在）"],
+    ["mashita", "ました形（禮貌過去）"],
+    ["masen", "ません形（禮貌否定）"],
+    ["masendeshita", "ませんでした（過去否定）"],
+    ["nai", "ない形（普通否定）"],
+    ["nakatta", "なかった形（過去否定）"],
+    ["te", "て形（連接／請求）"],
+    ["ta", "た形（普通過去）"],
+    ["potential", "可能形（能夠…）"],
+    ["passive", "受身形（被動）"],
+    ["causative", "使役形（讓／叫…）"],
+    ["causativePassive", "使役受身形（被迫…）"],
+    ["volitional", "意向形（…吧／打算）"],
+    ["imperative", "命令形"],
+    ["conditionalBa", "ば形（假定條件）"],
+    ["conditionalTara", "たら形（假定／之後）"],
+    ["tai", "たい形（想做…）"],
+    ["teiru", "ている形（進行／狀態）"],
+    ["teoku", "ておく形（預先做…）"],
+    ["temiru", "てみる形（試下做…）"],
+    ["teshimau", "てしまう形（做完／遺憾）"]
+  ];
+  const VERB_GROUP_MAP = {
+    godan: "五段動詞 (I類)",
+    ichidan: "一段動詞 (II類)",
+    suru: "サ行變格 (III類)",
+    kuru: "カ行變格 (III類)"
+  };
+  const VERB_TRANS_MAP = {
+    transitive: "他動詞",
+    intransitive: "自動詞",
+    both: "自他同形"
+  };
+
+  let verbsData = null;
+  let verbLevel = "ALL";
+  let verbQuery = "";
+  let selectedVerbId = null;
+
+  async function refreshVerbs() {
+    const listEl = document.getElementById("verbList");
+    const detailEl = document.getElementById("verbDetail");
+    if (!listEl || !detailEl) return;
+
+    try {
+      if (!verbsData) verbsData = await fetchJSON("./data/verbs.json");
+    } catch (e) {
+      listEl.innerHTML = '<div class="card" style="color:var(--text-muted);">未能載入動詞變化資料。</div>';
+      detailEl.innerHTML = "";
+      return;
+    }
+
+    const q = verbQuery.trim().toLowerCase();
+    const filtered = (verbsData || []).filter((v) => {
+      if (verbLevel !== "ALL" && v.level !== verbLevel) return false;
+      if (!q) return true;
+      if (
+        v.dict.toLowerCase().includes(q) ||
+        v.reading.toLowerCase().includes(q) ||
+        (v.m && v.m.toLowerCase().includes(q))
+      ) {
+        return true;
+      }
+      return Object.values(v.forms || {}).some((f) => f && f.toLowerCase().includes(q));
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="card" style="color:var(--text-muted);">找不到相符的動詞。</div>';
+      detailEl.innerHTML = '<div style="color:var(--text-muted); text-align:center; padding:24px;">請嘗試其他搜尋字詞或等級。</div>';
+      return;
+    }
+
+    if (!selectedVerbId || !filtered.some((v) => v.id === selectedVerbId)) {
+      selectedVerbId = filtered[0].id;
+    }
+
+    listEl.innerHTML = filtered
+      .map(
+        (v) => `
+        <button type="button" class="verb-item ${v.id === selectedVerbId ? "active" : ""}" data-verb-id="${esc(v.id)}">
+          <span class="jlpt-badge jlpt-${esc(v.level)}" style="margin-right:6px;">${esc(v.level)}</span>
+          <strong>${esc(v.dict)}</strong>
+          <small>（${esc(v.reading)}）${v.m ? "・" + esc(v.m.split("；")[0]) : ""}</small>
+        </button>`
+      )
+      .join("");
+
+    renderVerbDetail(filtered.find((v) => v.id === selectedVerbId) || filtered[0]);
+  }
+
+  function renderVerbDetail(v) {
+    const detailEl = document.getElementById("verbDetail");
+    if (!detailEl || !v) return;
+    const grp = VERB_GROUP_MAP[v.group] || v.group || "";
+    const tr = VERB_TRANS_MAP[v.trans] || v.trans || "";
+    const formsHtml = VERB_FORM_LABELS.filter(([k]) => v.forms && v.forms[k])
+      .map(([k, label]) => {
+        const val = v.forms[k];
+        const rd = v.rd && v.rd[k] && v.rd[k] !== val ? v.rd[k] : "";
+        return `
+          <button type="button" class="verb-form" data-speak="${esc(val)}" title="點擊朗讀 ${esc(val)}">
+            <span>${esc(label)} 🔊</span>
+            <b>${esc(val)}</b>
+            ${rd ? `<em>${esc(rd)}</em>` : ""}
+          </button>`;
+      })
+      .join("");
+
+    detailEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border);">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-family:var(--font-jp); font-size:28px; font-weight:800;">${esc(v.dict)}</span>
+            <span style="font-family:var(--font-jp); font-size:16px; color:var(--primary); font-weight:700;">${esc(v.reading)}</span>
+            <span class="jlpt-badge jlpt-${esc(v.level)}">${esc(v.level)}</span>
+          </div>
+          <div style="margin-top:4px; font-size:13px; color:var(--text-muted);">
+            ${grp ? `<span class="pos-tag" style="margin-left:0; margin-right:6px;">${esc(grp)}</span>` : ""}
+            ${tr ? `<span class="pos-tag" style="margin-left:0;">${esc(tr)}</span>` : ""}
+          </div>
+          ${v.m ? `<div style="margin-top:8px; font-size:15px; font-weight:600;">${esc(v.m)}</div>` : ""}
+        </div>
+        <button type="button" class="btn btn-primary" data-speak="${esc(v.dict)}">🔊 朗讀原形</button>
+      </div>
+      <div class="verb-forms">${formsHtml}</div>
+    `;
+  }
+
+  document.getElementById("verbLevels")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-vlevel]");
+    if (!btn) return;
+    verbLevel = btn.dataset.vlevel;
+    document.querySelectorAll("#verbLevels [data-vlevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshVerbs();
+  });
+  document.getElementById("verbSearch")?.addEventListener(
+    "input",
+    debounce((e) => {
+      verbQuery = e.target.value;
+      refreshVerbs();
+    }, 120)
+  );
+  document.getElementById("verbList")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-verb-id]");
+    if (!btn) return;
+    selectedVerbId = btn.dataset.verbId;
+    document.querySelectorAll("#verbList [data-verb-id]").forEach((b) => b.classList.toggle("active", b === btn));
+    const v = (verbsData || []).find((x) => x.id === selectedVerbId);
+    if (v) {
+      speakJP(v.dict);
+      renderVerbDetail(v);
+    }
+  });
+
+  // ---- TAB 5: KANJI ----
+  let kanjiData = null;
+  let kanjiLevel = "ALL";
+  let kanjiQuery = "";
+  let selectedKanjiChar = null;
+
+  function ensureKanjiDetailBox() {
+    let box = document.getElementById("kanjiDetailBox");
+    if (!box) {
+      const grid = document.getElementById("kanjiGrid");
+      if (!grid || !grid.parentNode) return null;
+      box = document.createElement("div");
+      box.id = "kanjiDetailBox";
+      box.className = "card";
+      box.style.marginBottom = "14px";
+      grid.parentNode.insertBefore(box, grid);
+    }
+    return box;
+  }
+
+  async function refreshKanji() {
+    const grid = document.getElementById("kanjiGrid");
+    if (!grid) return;
+    try {
+      if (!kanjiData) kanjiData = await fetchJSON("./data/kanji.json");
+    } catch (e) {
+      grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--text-muted);">未能載入漢字資料。</div>';
+      return;
+    }
+
+    const q = kanjiQuery.trim().toLowerCase();
+    const filtered = (kanjiData || []).filter((k) => {
+      if (kanjiLevel !== "ALL" && k.lvl !== kanjiLevel) return false;
+      if (!q) return true;
+      return (
+        k.c.includes(q) ||
+        (k.m && k.m.toLowerCase().includes(q)) ||
+        (k.rad && k.rad.includes(q)) ||
+        (k.on || []).some((r) => r.toLowerCase().includes(q)) ||
+        (k.kun || []).some((r) => r.toLowerCase().includes(q))
+      );
+    });
+
+    const detailBox = ensureKanjiDetailBox();
+    if (!filtered.length) {
+      if (detailBox) detailBox.style.display = "none";
+      grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--text-muted); text-align:center;">找不到相符的漢字。</div>';
+      return;
+    }
+
+    if (!selectedKanjiChar || !filtered.some((k) => k.c === selectedKanjiChar)) {
+      selectedKanjiChar = filtered[0].c;
+    }
+
+    const masSet = new Set(state.masteredKanji || []);
+    grid.innerHTML = filtered
+      .map((k) => {
+        const isSel = k.c === selectedKanjiChar;
+        const isMas = masSet.has(k.c);
+        return `
+          <button type="button" class="kanji-cell" data-kanji-ch="${esc(k.c)}" style="${isSel ? "border-color:var(--primary); background:var(--primary-soft);" : ""}">
+            ${isMas ? '<span class="s">✓</span>' : ""}
+            <span class="k">${esc(k.c)}</span>
+            <span class="m">${esc(k.m)}</span>
+          </button>`;
+      })
+      .join("");
+
+    renderKanjiDetail(filtered.find((k) => k.c === selectedKanjiChar) || filtered[0]);
+  }
+
+  function renderKanjiDetail(k) {
+    const box = ensureKanjiDetailBox();
+    if (!box || !k) return;
+    box.style.display = "block";
+    const isMas = (state.masteredKanji || []).includes(k.c);
+    const onStr = (k.on || []).length ? k.on.join("、") : "—";
+    const kunStr = (k.kun || []).length ? k.kun.join("、") : "—";
+    const speakSample = (k.kun && k.kun[0] ? k.kun[0].replace(/[.\-]/g, "") : "") || k.c;
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="font-family:var(--font-jp); font-size:54px; font-weight:800; color:var(--primary); line-height:1;">${esc(k.c)}</div>
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:18px;">${esc(k.m)}</strong>
+              <span class="jlpt-badge jlpt-${esc(k.lvl)}">${esc(k.lvl)}</span>
+              ${k.st ? `<span class="pos-tag" style="margin-left:0;">${esc(k.st)} 畫</span>` : ""}
+              ${k.rad ? `<span class="pos-tag" style="margin-left:0;">部首：${esc(k.rad)}</span>` : ""}
+            </div>
+            <div style="margin-top:6px; font-size:13px;"><strong>音讀：</strong><span style="font-family:var(--font-jp);">${esc(onStr)}</span></div>
+            <div style="margin-top:2px; font-size:13px;"><strong>訓讀：</strong><span style="font-family:var(--font-jp);">${esc(kunStr)}</span></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" data-speak="${esc(k.c)}">🔊 讀漢字</button>
+          ${speakSample !== k.c ? `<button type="button" class="btn" data-speak="${esc(speakSample)}">🔊 訓讀示範</button>` : ""}
+          <button type="button" class="btn ${isMas ? "btn-success" : ""}" id="kanjiMasterToggleBtn" data-kchar="${esc(k.c)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById("kanjiLevels")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-klevel]");
+    if (!btn) return;
+    kanjiLevel = btn.dataset.klevel;
+    document.querySelectorAll("#kanjiLevels [data-klevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshKanji();
+  });
+  document.getElementById("kanjiSearch")?.addEventListener(
+    "input",
+    debounce((e) => {
+      kanjiQuery = e.target.value;
+      refreshKanji();
+    }, 120)
+  );
+  document.getElementById("kanjiGrid")?.addEventListener("click", (e) => {
+    const cell = e.target.closest("[data-kanji-ch]");
+    if (!cell) return;
+    selectedKanjiChar = cell.dataset.kanjiCh;
+    speakJP(selectedKanjiChar);
+    refreshKanji();
+  });
+  document.getElementById("tab-kanji")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("#kanjiMasterToggleBtn");
+    if (!btn) return;
+    const ch = btn.dataset.kchar;
+    state.masteredKanji = state.masteredKanji || [];
+    const idx = state.masteredKanji.indexOf(ch);
+    if (idx >= 0) state.masteredKanji.splice(idx, 1);
+    else state.masteredKanji.push(ch);
+    saveState();
+    refreshKanji();
+  });
+
+  // ---- TAB 6: TOPIC BOOKS ----
+  let booksCatalog = null;
+  let booksQuery = "";
+
+  async function refreshBooks() {
+    const container = document.getElementById("booksList");
+    if (!container) return;
+    try {
+      if (!booksCatalog) booksCatalog = await fetchJSON("./topics/catalog.json");
+    } catch (e) {
+      container.innerHTML =
+        '<div class="card" style="color:var(--text-muted);">目前離線且尚未快取教材冊目錄。請連線後開啟一次，或前往「進度與離線設定」下載教材冊資料包。</div>';
+      return;
+    }
+
+    renderBooksCatalog(container);
+  }
+
+  function renderBooksCatalog(container) {
+    const q = booksQuery.trim().toLowerCase();
+    const list = (booksCatalog || []).filter(
+      (b) => !q || b.title.toLowerCase().includes(q) || (b.group && b.group.toLowerCase().includes(q))
+    );
+    const groups = [];
+    const byGroup = new Map();
+    list.forEach((b) => {
+      const g = b.group || "其他教材";
+      if (!byGroup.has(g)) {
+        byGroup.set(g, []);
+        groups.push(g);
+      }
+      byGroup.get(g).push(b);
+    });
+
+    const searchBar = `
+      <div class="search-row" style="margin-bottom:8px;">
+        <input class="input-box" id="booksSearchInput" type="search" value="${esc(booksQuery)}" placeholder="搜尋教材冊名稱或分類（共 ${(booksCatalog || []).length} 冊）..." />
+      </div>`;
+
+    const groupsHtml = groups.length
+      ? groups
+          .map(
+            (g) => `
+          <div class="book-group">
+            <h3>📚 ${esc(g)} <span class="count-text">（${byGroup.get(g).length} 冊）</span></h3>
+            <div class="book-links">
+              ${byGroup
+                .get(g)
+                .map(
+                  (b) =>
+                    `<a class="book-link" href="topics/reader.html?topic=${encodeURIComponent(b.id)}">${esc(b.title)}<small>${esc(b.count)} 項</small></a>`
+                )
+                .join("")}
+            </div>
+          </div>`
+          )
+          .join("")
+      : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
+
+    container.innerHTML = searchBar + groupsHtml;
+    const inp = document.getElementById("booksSearchInput");
+    if (inp) {
+      inp.addEventListener("input", (e) => {
+        const pos = e.target.selectionStart;
+        booksQuery = e.target.value;
+        renderBooksCatalog(container);
+        const nextInp = document.getElementById("booksSearchInput");
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(pos, pos); } catch (err) {}
+        }
+      });
+    }
+  }
+
+  // ---- TAB 7: FLASHCARDS ----
+  async function rebuildFlashcards(doShuffle = false) {
+    const lvFilter = document.getElementById("fcLevelFilter");
+    const onlyNew = Boolean(document.getElementById("fcOnlyNew")?.checked);
+    if (lvFilter) {
+      lvFilter.style.display = fcDeck === "vocab" || fcDeck === "grammar" ? "flex" : "none";
+    }
+
+    let pool = [];
+    if (fcDeck === "hiragana") {
+      const mas = new Set(state.masteredHira);
+      pool = VALID_KANA.filter((k) => !onlyNew || !mas.has(k.id));
+    } else if (fcDeck === "katakana") {
+      const mas = new Set(state.masteredKata);
+      pool = VALID_KANA.filter((k) => !onlyNew || !mas.has(k.id));
+    } else if (fcDeck === "vocab") {
+      try { await ensureVocab(fcLevel); } catch (e) {}
+      const mas = new Set(state.masteredVocab);
+      pool = getCombinedVocab(fcLevel).filter((v) => !onlyNew || !mas.has(v.id));
+    } else if (fcDeck === "grammar") {
+      try { await ensureGrammar(fcLevel); } catch (e) {}
+      const mas = new Set(state.masteredGrammar);
+      pool = getCombinedGrammar(fcLevel).filter((g) => !onlyNew || !mas.has(g.id));
+    }
+
+    if (doShuffle) pool = shuffle(pool);
+    fcItems = pool;
+    fcIndex = 0;
+    fcFlipped = false;
+    renderFlashcard();
+  }
+
+  function currentFcSpeakText(item) {
+    if (!item) return "";
+    if (fcDeck === "hiragana" || fcDeck === "katakana") return item.hira;
+    if (fcDeck === "vocab") return cleanVocabSpeak(item);
+    if (Array.isArray(item.ex) && item.ex.length) return stripRuby(item.ex[0][0]);
+    if (item.exJp) return stripRuby(item.exJp);
+    return String(item.pattern || "").replace(/[〜~～]/g, "");
+  }
+
+  function renderFlashcard() {
+    const counter = document.getElementById("fcCounter");
+    const badge = document.getElementById("fcBadge");
+    const main = document.getElementById("fcMain");
+    const sub = document.getElementById("fcSub");
+    const meaning = document.getElementById("fcMeaning");
+    const hint = document.getElementById("fcHint");
+    const gotBtn = document.getElementById("fcGotItBtn");
+    if (!main) return;
+
+    if (!fcItems.length) {
+      if (counter) counter.textContent = "第 0 / 0 張";
+      if (badge) badge.textContent = "完成";
+      main.style.fontSize = "28px";
+      main.textContent = "🎉 此範圍已全部掌握！";
+      if (sub) sub.style.display = "none";
+      if (meaning) {
+        meaning.style.display = "block";
+        meaning.textContent = "可取消勾選「只練未掌握」或切換其他等級溫習。";
+      }
+      if (hint) hint.textContent = "";
+      if (gotBtn) gotBtn.disabled = true;
+      return;
+    }
+
+    if (gotBtn) gotBtn.disabled = false;
+    if (fcIndex >= fcItems.length) fcIndex = 0;
+    const item = fcItems[fcIndex];
+    if (counter) counter.textContent = `第 ${(fcIndex + 1).toLocaleString()} / ${fcItems.length.toLocaleString()} 張`;
+
+    if (fcDeck === "hiragana" || fcDeck === "katakana") {
+      const ch = fcDeck === "hiragana" ? item.hira : item.kata;
+      const other = fcDeck === "hiragana" ? `片假名：${item.kata}` : `平假名：${item.hira}`;
+      badge.textContent = fcDeck === "hiragana" ? `平假名・${item.row}` : `片假名・${item.row}`;
+      main.style.fontSize = "56px";
+      main.textContent = ch;
+      sub.textContent = `${item.romaji}（${other}）`;
+      meaning.textContent = item.tip;
+    } else if (fcDeck === "vocab") {
+      badge.textContent = `單字・${item.level}`;
+      main.style.fontSize = item.jp.length > 6 ? "32px" : "44px";
+      main.textContent = item.jp;
+      sub.textContent = `${item.kana}${item.romaji ? " · " + item.romaji : ""}`;
+      meaning.textContent = item.meaning;
+    } else {
+      badge.textContent = `文法・${item.level}`;
+      main.style.fontSize = "30px";
+      main.textContent = item.pattern;
+      sub.textContent = item.form ? `接續：${item.form}` : "";
+      const exSample = Array.isArray(item.ex) && item.ex.length
+        ? `${stripRuby(item.ex[0][0])}（${item.ex[0][1] || ""}）`
+        : item.exJp
+        ? `${item.exJp}（${item.exZh || ""}）`
+        : "";
+      meaning.textContent = item.meaning + (exSample ? ` — 例：${exSample}` : "");
+    }
+
+    sub.style.display = fcFlipped && sub.textContent ? "block" : "none";
+    meaning.style.display = fcFlipped ? "block" : "none";
+    hint.textContent = fcFlipped ? "再次點擊翻回正面" : "點擊卡片翻開答案";
+  }
+
+  document.getElementById("fcDeckSwitch")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-deck]");
+    if (!btn) return;
+    fcDeck = btn.dataset.deck;
+    document.querySelectorAll("#fcDeckSwitch [data-deck]").forEach((b) => b.classList.toggle("active", b === btn));
+    rebuildFlashcards(false);
+  });
+  document.getElementById("fcLevelFilter")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-fclevel]");
+    if (!btn) return;
+    fcLevel = btn.dataset.fclevel;
+    document.querySelectorAll("#fcLevelFilter [data-fclevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    rebuildFlashcards(false);
+  });
+  document.getElementById("fcOnlyNew")?.addEventListener("change", () => rebuildFlashcards(false));
+  document.getElementById("fcShuffleBtn")?.addEventListener("click", () => rebuildFlashcards(true));
+  document.getElementById("flashcardBox")?.addEventListener("click", () => {
+    if (!fcItems.length) return;
+    fcFlipped = !fcFlipped;
+    renderFlashcard();
+  });
+  document.getElementById("flashcardBox")?.addEventListener("keydown", (e) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (!fcItems.length) return;
+      fcFlipped = !fcFlipped;
+      renderFlashcard();
+    }
+  });
+  document.getElementById("fcSpeakBtn")?.addEventListener("click", () => {
+    if (fcItems.length) speakJP(currentFcSpeakText(fcItems[fcIndex]));
+  });
+  document.getElementById("fcNextStillBtn")?.addEventListener("click", () => {
+    if (!fcItems.length) return;
+    fcIndex = (fcIndex + 1) % fcItems.length;
+    fcFlipped = false;
+    renderFlashcard();
+  });
+  document.getElementById("fcGotItBtn")?.addEventListener("click", () => {
+    if (!fcItems.length) return;
+    const item = fcItems[fcIndex];
+    const key =
+      fcDeck === "hiragana"
+        ? "masteredHira"
+        : fcDeck === "katakana"
+        ? "masteredKata"
+        : fcDeck === "vocab"
+        ? "masteredVocab"
+        : "masteredGrammar";
+    if (!state[key].includes(item.id)) state[key].push(item.id);
+    saveState();
+
+    if (document.getElementById("fcOnlyNew")?.checked) {
+      fcItems.splice(fcIndex, 1);
+      if (fcIndex >= fcItems.length) fcIndex = 0;
+    } else {
+      fcIndex = (fcIndex + 1) % fcItems.length;
+    }
+    fcFlipped = false;
+    renderFlashcard();
+  });
+
+  // ---- TAB 8: QUIZ ----
+  const EX_TYPE_LABELS = {
+    "grammar-comprehension": "文法理解",
+    "vocabulary-meaning": "詞義辨析",
+    "kanji-reading": "漢字讀音",
+    translation: "日漢翻譯",
+    "verb-conjugation": "動詞活用",
+    "fill-in-the-blank": "句型填空",
+    "particle-choice": "助詞選擇",
+    "error-correction": "語病修正"
+  };
+
+  const QUIZ_VERB_FORMS = [
+    ["masu", "ます形（禮貌現在）"],
+    ["nai", "ない形（普通否定）"],
+    ["te", "て形"],
+    ["ta", "た形（普通過去）"],
+    ["potential", "可能形"],
+    ["passive", "受身形（被動）"],
+    ["causative", "使役形"],
+    ["volitional", "意向形"],
+    ["conditionalBa", "ば形（假定）"],
+    ["tai", "たい形（想做）"]
+  ];
+
+  async function startQuiz() {
+    const lvBar = document.getElementById("quizLevelFilter");
+    if (lvBar) {
+      lvBar.style.display = quizMode === "vocab" || quizMode === "ex" || quizMode === "verb" ? "flex" : "none";
+    }
+
+    quizIdx = 0;
+    quizScore = 0;
+    quizLocked = false;
+    document.getElementById("quizSummary").style.display = "none";
+    document.getElementById("quizOptions").style.display = "";
+    document.querySelector(".quiz-prompt").style.display = "";
+    document.getElementById("quizFeedback").innerHTML = "";
+    document.getElementById("quizExplain").textContent = "";
+
+    let qs = [];
+    if (quizMode === "hiragana" || quizMode === "katakana") {
+      const picks = shuffle(VALID_KANA).slice(0, 10);
+      qs = picks.map((k) => {
+        const ch = quizMode === "hiragana" ? k.hira : k.kata;
+        const distractors = shuffle(VALID_KANA.filter((x) => x.id !== k.id))
+          .slice(0, 3)
+          .map((x) => `${x.romaji}（${quizMode === "hiragana" ? x.kata : x.hira}）`);
+        const ans = `${k.romaji}（${quizMode === "hiragana" ? k.kata : k.hira}）`;
+        return {
+          id: `kana:${quizMode}:${k.id}`,
+          typeLabel: quizMode === "hiragana" ? "平假名讀音與對照" : "片假名讀音與對照",
+          prompt: ch,
+          isBigChar: true,
+          speak: k.hira,
+          options: shuffle([ans, ...distractors]),
+          answer: ans,
+          explain: `${k.hira} / ${k.kata} 讀作 ${k.romaji}（${k.tip}）`
+        };
+      });
+    } else if (quizMode === "vocab") {
+      try { await ensureVocab(quizLevel); } catch (e) {}
+      const pool = getCombinedVocab(quizLevel).filter((v) => v.meaning);
+      const picks = shuffle(pool).slice(0, 10);
+      qs = picks.map((v) => {
+        const distractors = [];
+        for (const cand of shuffle(pool)) {
+          if (cand.id !== v.id && cand.meaning !== v.meaning && !distractors.includes(cand.meaning)) {
+            distractors.push(cand.meaning);
+            if (distractors.length === 3) break;
+          }
+        }
+        return {
+          id: `vocab:${v.id}`,
+          typeLabel: `單字測驗・${v.level}`,
+          prompt: `${v.jp}${v.kana && v.kana !== v.jp ? `[${v.kana}]` : ""}`,
+          isBigChar: v.jp.length <= 6,
+          speak: cleanVocabSpeak(v),
+          options: shuffle([v.meaning, ...distractors]),
+          answer: v.meaning,
+          explain: `${v.jp}（${v.kana}）：${v.meaning}`
+        };
+      });
+    } else if (quizMode === "ex") {
+      try {
+        await ensureExercises(quizLevel);
+      } catch (e) {
+        showToast("未能載入練習題庫，請確認網路或快取。");
+      }
+      const pool =
+        quizLevel === "ALL"
+          ? LEVELS.flatMap((L) => exByLevel[L] || [])
+          : exByLevel[quizLevel] || [];
+      qs = shuffle(pool)
+        .slice(0, 10)
+        .map((ex) => ({
+          id: `ex:${ex.id}`,
+          typeLabel: `${EX_TYPE_LABELS[ex.t] || "綜合練習"}・${ex.level}`,
+          prompt: ex.q,
+          isBigChar: false,
+          speak: stripRuby(ex.q).replace(/___+/g, "、"),
+          options: shuffle(ex.c),
+          answer: ex.a,
+          explain: ex.x || ""
+        }));
+    } else if (quizMode === "verb") {
+      try {
+        if (!verbsData) verbsData = await fetchJSON("./data/verbs.json");
+      } catch (e) {}
+      const pool = (verbsData || []).filter((v) => quizLevel === "ALL" || v.level === quizLevel);
+      const picks = shuffle(pool).slice(0, 10);
+      qs = picks
+        .map((v) => {
+          const avail = QUIZ_VERB_FORMS.filter(([fk]) => v.forms && v.forms[fk]);
+          if (avail.length < 4) return null;
+          const [targetKey, targetLabel] = avail[Math.floor(Math.random() * avail.length)];
+          const ans = v.forms[targetKey];
+          const others = shuffle(
+            Object.values(v.forms).filter((val) => val && val !== ans)
+          ).slice(0, 3);
+          return {
+            id: `verb:${v.id}:${targetKey}`,
+            typeLabel: `動詞變化・${v.level}`,
+            prompt: `「${v.dict}[${v.reading}]」的「${targetLabel}」是？`,
+            isBigChar: false,
+            speak: ans,
+            options: shuffle([ans, ...others]),
+            answer: ans,
+            explain: `${v.dict}（${v.m ? v.m.split("；")[0] : v.reading}）→ ${targetLabel}：${ans}`
+          };
+        })
+        .filter(Boolean);
+    } else if (quizMode === "wrong") {
+      qs = shuffle(state.wrong || []).slice(0, 10);
+    }
+
+    quizQuestions = qs;
+    renderQuizQuestion();
+  }
+
+  function renderQuizQuestion() {
+    const stepEl = document.getElementById("quizStep");
+    const scoreEl = document.getElementById("quizScoreText");
+    const typeEl = document.getElementById("quizType");
+    const charEl = document.getElementById("quizPromptChar");
+    const optsEl = document.getElementById("quizOptions");
+    const expEl = document.getElementById("quizExplain");
+    const fbEl = document.getElementById("quizFeedback");
+    const sumEl = document.getElementById("quizSummary");
+    const speakBtn = document.getElementById("quizSpeakBtn");
+
+    if (!quizQuestions.length) {
+      stepEl.textContent = "錯題本";
+      scoreEl.textContent = "";
+      document.querySelector(".quiz-prompt").style.display = "none";
+      optsEl.style.display = "none";
+      expEl.textContent = "";
+      fbEl.innerHTML = "";
+      sumEl.style.display = "block";
+      document.getElementById("quizFinalTitle").textContent =
+        quizMode === "wrong" ? "🎉 錯題本目前是空的！" : "暫無可用題目";
+      document.getElementById("quizFinalDesc").textContent =
+        quizMode === "wrong"
+          ? "喺其他測驗答錯嘅題目會自動收錄喺度，答啱後會自動移除。"
+          : "請切換其他等級或模式再試。";
+      return;
+    }
+
+    if (quizIdx >= quizQuestions.length) {
+      stepEl.textContent = `已完成 ${quizQuestions.length} / ${quizQuestions.length}`;
+      scoreEl.textContent = `最終得分：${quizScore}`;
+      document.querySelector(".quiz-prompt").style.display = "none";
+      optsEl.style.display = "none";
+      expEl.textContent = "";
+      fbEl.innerHTML = "";
+      sumEl.style.display = "block";
+      document.getElementById("quizFinalTitle").textContent = `測驗完成！得分 ${quizScore} / ${quizQuestions.length}`;
+      document.getElementById("quizFinalDesc").textContent =
+        quizScore === quizQuestions.length
+          ? "太厲害了，全對滿分！繼續保持！"
+          : "答錯嘅題目已自動加入「錯題本」，隨時可以針對性重溫。";
+      state.quizCount = (Number(state.quizCount) || 0) + 1;
+      if (quizQuestions.length === 10 && quizScore > (Number(state.bestQuiz) || 0)) {
+        state.bestQuiz = quizScore;
+      }
+      saveState();
+      return;
+    }
+
+    const q = quizQuestions[quizIdx];
+    quizLocked = false;
+    stepEl.textContent = `題目 ${quizIdx + 1} / ${quizQuestions.length}`;
+    scoreEl.textContent = `得分：${quizScore}`;
+    typeEl.textContent = q.typeLabel || "";
+    charEl.style.fontSize = q.isBigChar ? "46px" : "22px";
+    charEl.innerHTML = renderRuby(q.prompt);
+    if (speakBtn) speakBtn.style.display = q.speak ? "inline-flex" : "none";
+
+    optsEl.innerHTML = (q.options || [])
+      .map(
+        (opt, i) =>
+          `<button type="button" class="quiz-opt" data-opt-idx="${i}">${renderRuby(opt)}</button>`
+      )
+      .join("");
+    expEl.textContent = "";
+    fbEl.innerHTML = "";
+  }
+
+  document.getElementById("quizOptions")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".quiz-opt");
+    if (!btn || quizLocked) return;
+    quizLocked = true;
+
+    const q = quizQuestions[quizIdx];
+    const chosen = q.options[Number(btn.dataset.optIdx)];
+    const isCorrect = chosen === q.answer;
+
+    document.querySelectorAll("#quizOptions .quiz-opt").forEach((b) => {
+      const val = q.options[Number(b.dataset.optIdx)];
+      b.disabled = true;
+      if (val === q.answer) b.classList.add("correct");
+      else if (b === btn && !isCorrect) b.classList.add("wrong");
+    });
+
+    const expEl = document.getElementById("quizExplain");
+    const fbEl = document.getElementById("quizFeedback");
+    if (q.explain) expEl.textContent = q.explain;
+
+    if (isCorrect) {
+      quizScore += 1;
+      document.getElementById("quizScoreText").textContent = `得分：${quizScore}`;
+      if (quizMode === "wrong") {
+        state.wrong = (state.wrong || []).filter((w) => w.id !== q.id);
+        saveState();
+      }
+    } else {
+      state.wrong = (state.wrong || []).filter((w) => w.id !== q.id);
+      state.wrong.push(q);
+      if (state.wrong.length > 300) state.wrong = state.wrong.slice(-300);
+      saveState();
+    }
+
+    const nextLabel = quizIdx + 1 >= quizQuestions.length ? "查看成績 →" : "下一題 →";
+    fbEl.innerHTML =
+      `<span style="color:${isCorrect ? "var(--success)" : "var(--primary)"}; margin-right:12px;">` +
+      `${isCorrect ? "✓ 答啱了！" : `✗ 正確答案：${esc(stripRuby(q.answer))}`}</span>` +
+      `<button type="button" class="btn btn-primary" id="quizNextBtn" style="min-height:34px; padding:4px 14px; font-size:13px;">${nextLabel}</button>`;
+
+    document.getElementById("quizNextBtn")?.addEventListener("click", () => {
+      quizIdx += 1;
+      renderQuizQuestion();
+    });
+  });
+
+  document.getElementById("quizSpeakBtn")?.addEventListener("click", () => {
+    const q = quizQuestions[quizIdx];
+    if (q && q.speak) speakJP(q.speak);
+  });
+  document.getElementById("quizRestartBtn")?.addEventListener("click", () => startQuiz());
+  document.getElementById("quizModeSwitch")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-qmode]");
+    if (!btn) return;
+    quizMode = btn.dataset.qmode;
+    document.querySelectorAll("#quizModeSwitch [data-qmode]").forEach((b) => b.classList.toggle("active", b === btn));
+    startQuiz();
+  });
+  document.getElementById("quizLevelFilter")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-qlevel]");
+    if (!btn) return;
+    quizLevel = btn.dataset.qlevel;
+    document.querySelectorAll("#quizLevelFilter [data-qlevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    startQuiz();
+  });
+
+  // ---- TAB 9: PROGRESS, PACKS, BACKUP & SERVICE WORKER ----
+  const builtinVocabLevelMap = new Map(VOCAB_DATA.map((v) => [v.id, v.level]));
+  const builtinGrammarLevelMap = new Map(GRAMMAR_DATA.map((g) => [g.id, g.level]));
+  const builtinVocabCounts = {};
+  const builtinGrammarCounts = {};
+  LEVELS.forEach((lv) => {
+    builtinVocabCounts[lv] = VOCAB_DATA.filter((v) => v.level === lv).length;
+    builtinGrammarCounts[lv] = GRAMMAR_DATA.filter((g) => g.level === lv).length;
+  });
+
+  function itemLevel(id, builtinMap) {
+    if (builtinMap.has(id)) return builtinMap.get(id);
+    const colon = String(id).indexOf(":");
+    if (colon > 0) return String(id).slice(0, colon);
+    return "";
+  }
+
+  function renderProgress() {
+    const hiraCount = state.masteredHira.length;
+    const kataCount = state.masteredKata.length;
+    const vocabMasCount = state.masteredVocab.length;
+    const gramMasCount = state.masteredGrammar.length;
+
+    let totalVocab = VOCAB_DATA.length;
+    let totalGrammar = GRAMMAR_DATA.length;
+    if (dataManifest && dataManifest.levels) {
+      LEVELS.forEach((lv) => {
+        totalVocab += (dataManifest.levels[lv] && dataManifest.levels[lv].vocab) || 0;
+        totalGrammar += (dataManifest.levels[lv] && dataManifest.levels[lv].grammar) || 0;
+      });
+    } else {
+      LEVELS.forEach((lv) => {
+        if (vocabByLevel[lv]) totalVocab += vocabByLevel[lv].length;
+        if (grammarByLevel[lv]) totalGrammar += grammarByLevel[lv].length;
+      });
+    }
+
+    const setBar = (valId, barId, done, total) => {
+      const vEl = document.getElementById(valId);
+      const bEl = document.getElementById(barId);
+      if (vEl) vEl.textContent = `${done.toLocaleString()} / ${total.toLocaleString()}`;
+      if (bEl) bEl.style.width = `${total > 0 ? Math.min(100, (done / total) * 100).toFixed(1) : 0}%`;
+    };
+
+    setBar("statHira", "barHira", hiraCount, 46);
+    setBar("statKata", "barKata", kataCount, 46);
+    setBar("statVocab", "barVocab", vocabMasCount, totalVocab);
+    setBar("statGrammar", "barGrammar", gramMasCount, totalGrammar);
+
+    const bestEl = document.getElementById("statBestQuiz");
+    const qCntEl = document.getElementById("statQuizCount");
+    if (bestEl) bestEl.textContent = `${state.bestQuiz || 0} / 10`;
+    if (qCntEl) qCntEl.textContent = `已完成測驗：${state.quizCount || 0} 次`;
+
+    const wrongBadge = document.getElementById("wrongBadge");
+    if (wrongBadge) wrongBadge.textContent = String((state.wrong || []).length);
+
+    // Weighted overall progress across Kana (25%), Vocab (45%), Grammar (30%)
+    const kanaRatio = (hiraCount + kataCount) / 92;
+    const vocabRatio = totalVocab ? Math.min(1, vocabMasCount / totalVocab) : 0;
+    const gramRatio = totalGrammar ? Math.min(1, gramMasCount / totalGrammar) : 0;
+    const overallPct = Math.round((kanaRatio * 0.25 + vocabRatio * 0.45 + gramRatio * 0.3) * 100);
+    const pill = document.getElementById("overallProgressPill");
+    if (pill) pill.textContent = `總進度 ${overallPct}%`;
+
+    const jlptBox = document.getElementById("jlptLevelProgress");
+    if (jlptBox) {
+      const vDoneByLv = { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 };
+      const gDoneByLv = { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 };
+      state.masteredVocab.forEach((id) => {
+        const lv = itemLevel(id, builtinVocabLevelMap);
+        if (vDoneByLv[lv] != null) vDoneByLv[lv] += 1;
+      });
+      state.masteredGrammar.forEach((id) => {
+        const lv = itemLevel(id, builtinGrammarLevelMap);
+        if (gDoneByLv[lv] != null) gDoneByLv[lv] += 1;
+      });
+
+      jlptBox.innerHTML = LEVELS.map((lv) => {
+        const vTot =
+          builtinVocabCounts[lv] +
+          ((dataManifest && dataManifest.levels && dataManifest.levels[lv] && dataManifest.levels[lv].vocab) ||
+            (vocabByLevel[lv] ? vocabByLevel[lv].length : 0));
+        const gTot =
+          builtinGrammarCounts[lv] +
+          ((dataManifest && dataManifest.levels && dataManifest.levels[lv] && dataManifest.levels[lv].grammar) ||
+            (grammarByLevel[lv] ? grammarByLevel[lv].length : 0));
+        const tot = vTot + gTot;
+        const done = vDoneByLv[lv] + gDoneByLv[lv];
+        const pct = tot > 0 ? Math.min(100, Math.round((done / tot) * 100)) : 0;
+        return `
+          <div class="jlpt-mini-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="jlpt-badge jlpt-${lv}">${lv}</span>
+              <strong style="font-size:13px;">${pct}%</strong>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+              單字 ${vDoneByLv[lv].toLocaleString()}/${vTot.toLocaleString()} · 文法 ${gDoneByLv[lv]}/${gTot}
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join("");
+    }
+  }
+  window.renderProgress = renderProgress;
+
+  // ---- Offline Packs Manager ----
+  const CORE_DATA_FILES = [
+    "./data/manifest.json",
+    "./data/categories.json",
+    "./data/kanji.json",
+    "./data/kanjivg.json",
+    "./data/verbs.json",
+    "./data/grammar_deep.json",
+    ...LEVELS.flatMap((lv) => {
+      const l = lv.toLowerCase();
+      return [`./data/vocab_${l}.json`, `./data/grammar_${l}.json`, `./data/exercises_${l}.json`];
+    })
+  ];
+
+  const PACK_DEFS = [
+    {
+      id: "core-data",
+      title: "核心詞彙、文法、動詞、漢字與練習題",
+      desc: "約 6.7 MB · 涵蓋 14,965 詞彙、466 句型、201 動詞、180 漢字及 6,692 練習題",
+      cacheName: "nihongo-data-" + APP_VER,
+      getUrls: async () => CORE_DATA_FILES
+    },
+    {
+      id: "speech",
+      title: "離線日語語音包（Open JTalk 合成引擎）",
+      desc: "約 24.2 MB · 無系統日文語音或完全離線時仍可自然朗讀日語及音調示範",
+      cacheName: "nihongo-packs-v1",
+      prefix: "/speech/",
+      getUrls: async () => {
+        const files = await fetchJSON("./speech/files.json");
+        return ["./speech/files.json", ...files.map((f) => "./speech/" + f)];
+      }
+    },
+    {
+      id: "topics",
+      title: "離線延伸教材冊（全 107 冊）",
+      desc: "約 37.3 MB · 包含生活會話、助詞指南、近義詞比較、讀解聆聽等完整專題冊",
+      cacheName: "nihongo-packs-v1",
+      prefix: "/topics/",
+      getUrls: async () => {
+        const files = await fetchJSON("./topics/files.json");
+        return ["./topics/files.json", ...files.map((f) => "./topics/" + f)];
+      }
+    }
+  ];
+
+  const packBusy = {};
+
+  async function updateStorageEstimate() {
+    const infoEl = document.getElementById("storageInfo");
+    if (!infoEl) return;
+    if (navigator.storage && typeof navigator.storage.estimate === "function") {
+      try {
+        const est = await navigator.storage.estimate();
+        const usedMB = ((est.usage || 0) / 1024 / 1024).toFixed(1);
+        const quotaMB = ((est.quota || 0) / 1024 / 1024).toFixed(0);
+        infoEl.textContent = `目前已使用本機儲存空間：約 ${usedMB} MB` + (est.quota ? `（瀏覽器可用上限：${Number(quotaMB).toLocaleString()} MB）` : "");
+      } catch (e) {
+        infoEl.textContent = "";
+      }
+    }
+  }
+
+  async function countCachedUrls(cacheName, urls) {
+    if (!("caches" in window)) return 0;
+    try {
+      const cache = await caches.open(cacheName);
+      let hit = 0;
+      for (const u of urls) {
+        const m = await cache.match(u);
+        if (m) hit += 1;
+      }
+      return hit;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  async function renderPacks() {
+    const box = document.getElementById("packList");
+    if (!box) return;
+    const verEl = document.getElementById("appVersion");
+    if (verEl) verEl.textContent = `應用程式版本：${APP_VER}`;
+
+    if (!("caches" in window)) {
+      box.innerHTML = '<div style="font-size:13px; color:var(--text-muted);">目前以本機 file:// 或無 Cache API 環境開啟；部署至 HTTPS 或 localhost 後即可管理離線資料包快取。</div>';
+      return;
+    }
+
+    const rows = await Promise.all(
+      PACK_DEFS.map(async (pk) => {
+        let urls = [];
+        try {
+          urls = await pk.getUrls();
+        } catch (e) {}
+        const cached = urls.length ? await countCachedUrls(pk.cacheName, urls) : 0;
+        const done = urls.length > 0 && cached >= urls.length;
+        const statusText = urls.length
+          ? done
+            ? `✓ 已完整快取（${cached}/${urls.length} 檔案）`
+            : cached > 0
+            ? `已快取部分（${cached}/${urls.length} 檔案）`
+            : "尚未下載"
+          : "連線後可檢查檔案清單";
+
+        return `
+          <div class="pack-item" data-pack-row="${pk.id}">
+            <div>
+              <div class="t">${esc(pk.title)}</div>
+              <div class="d">${esc(pk.desc)}</div>
+              <div class="d" id="packStatus-${pk.id}" style="margin-top:2px; color:${done ? "var(--success)" : "var(--text-muted)"}; font-weight:600;">${esc(statusText)}</div>
+            </div>
+            <div class="pack-actions">
+              <button type="button" class="btn ${done ? "" : "btn-primary"}" data-pack-dl="${pk.id}" style="min-height:36px; padding:6px 12px; font-size:13px;">
+                ${done ? "↻ 重新驗證" : "⬇ 下載快取"}
+              </button>
+              ${
+                pk.prefix && cached > 0
+                  ? `<button type="button" class="btn" data-pack-rm="${pk.id}" style="min-height:36px; padding:6px 12px; font-size:13px; color:#dc2626;">清除</button>`
+                  : ""
+              }
+            </div>
+          </div>`;
+      })
+    );
+
+    box.innerHTML = rows.join("");
+    updateStorageEstimate();
+  }
+
+  document.getElementById("packList")?.addEventListener("click", async (e) => {
+    const dlBtn = e.target.closest("[data-pack-dl]");
+    const rmBtn = e.target.closest("[data-pack-rm]");
+
+    if (dlBtn) {
+      const id = dlBtn.dataset.packDl;
+      if (packBusy[id]) return;
+      const pk = PACK_DEFS.find((x) => x.id === id);
+      if (!pk) return;
+      packBusy[id] = true;
+      dlBtn.disabled = true;
+      const stEl = document.getElementById(`packStatus-${id}`);
+      try {
+        const urls = await pk.getUrls();
+        const cache = await caches.open(pk.cacheName);
+        let done = 0;
+        const CONCURRENCY = 4;
+        let cursor = 0;
+        async function worker() {
+          while (cursor < urls.length) {
+            const u = urls[cursor++];
+            const existing = await cache.match(u);
+            if (!existing) {
+              const res = await fetch(u, { cache: "no-cache" });
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              await cache.put(u, res);
+            }
+            done += 1;
+            if (stEl) stEl.textContent = `下載快取中… ${done} / ${urls.length}`;
+          }
+        }
+        await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+        showToast(`「${pk.title}」已準備好離線使用！`);
+      } catch (err) {
+        showToast("下載中途發生錯誤，請確認網路連線後重試。");
+      } finally {
+        packBusy[id] = false;
+        renderPacks();
+      }
+      return;
+    }
+
+    if (rmBtn) {
+      const id = rmBtn.dataset.packRm;
+      const pk = PACK_DEFS.find((x) => x.id === id);
+      if (!pk || !pk.prefix) return;
+      try {
+        const cache = await caches.open(pk.cacheName);
+        const keys = await cache.keys();
+        await Promise.all(
+          keys
+            .filter((req) => new URL(req.url).pathname.includes(pk.prefix))
+            .map((req) => cache.delete(req))
+        );
+        showToast("已清除該離線資料包快取。");
+      } catch (err) {}
+      renderPacks();
+    }
+  });
+
+  // ---- Personal Notes, Export, Import & Reset ----
+  const notesEl = document.getElementById("personalNotes");
+  if (notesEl) {
+    notesEl.value = state.notes || "";
+    notesEl.addEventListener(
+      "input",
+      debounce(() => {
+        state.notes = notesEl.value;
+        saveState();
+      }, 300)
+    );
+  }
+
+  document.getElementById("exportDataBtn")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    const dt = new Date().toISOString().slice(0, 10);
+    a.href = URL.createObjectURL(blob);
+    a.download = `nihongo-progress-${dt}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    showToast("已匯出進度備份檔案！");
+  });
+
+  const importInput = document.getElementById("importFileInput");
+  document.getElementById("importTriggerBtn")?.addEventListener("click", () => importInput?.click());
+  importInput?.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        state = window.normalizeState(parsed);
+        if (notesEl) notesEl.value = state.notes || "";
+        syncVoiceUI();
+        if (engineSelect) engineSelect.value = state.speechEngine || "system";
+        saveState();
+        renderKanaGrid();
+        refreshVocab(false);
+        refreshGrammar(false);
+        rebuildFlashcards(false);
+        showToast("成功匯入學習進度！");
+      } catch (err) {
+        showToast("備份檔案格式不正確，無法匯入。");
+      }
+      importInput.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  const resetModal = document.getElementById("resetModal");
+  document.getElementById("resetOpenModalBtn")?.addEventListener("click", () => resetModal?.classList.add("open"));
+  document.getElementById("resetCancelBtn")?.addEventListener("click", () => resetModal?.classList.remove("open"));
+  document.getElementById("resetConfirmBtn")?.addEventListener("click", () => {
+    state = window.normalizeState(null);
+    if (notesEl) notesEl.value = "";
+    saveState();
+    renderKanaGrid();
+    refreshVocab(true);
+    refreshGrammar(true);
+    if (kanjiData) refreshKanji();
+    rebuildFlashcards(false);
+    resetModal?.classList.remove("open");
+    showToast("已重設所有學習進度。");
+  });
+
+  // ---- Lazy Tab Activation ----
+  const tabLoaded = {};
+  function handleTabActivated(tab) {
+    if (tab === "vocab" && !tabLoaded.vocab) {
+      tabLoaded.vocab = true;
+      refreshVocab(true);
+    } else if (tab === "grammar" && !tabLoaded.grammar) {
+      tabLoaded.grammar = true;
+      refreshGrammar(true);
+    } else if (tab === "verbs" && !tabLoaded.verbs) {
+      tabLoaded.verbs = true;
+      refreshVerbs();
+    } else if (tab === "kanji" && !tabLoaded.kanji) {
+      tabLoaded.kanji = true;
+      refreshKanji();
+    } else if (tab === "books" && !tabLoaded.books) {
+      tabLoaded.books = true;
+      refreshBooks();
+    } else if (tab === "flashcards" && !tabLoaded.flashcards) {
+      tabLoaded.flashcards = true;
+      rebuildFlashcards(false);
+    } else if (tab === "quiz" && !tabLoaded.quiz) {
+      tabLoaded.quiz = true;
+      startQuiz();
+    } else if (tab === "progress") {
+      renderProgress();
+      renderPacks();
+    }
+  }
+
+  document.getElementById("navTabs")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".nav-btn");
+    if (btn && btn.dataset.tab) handleTabActivated(btn.dataset.tab);
+  });
+
+  // ---- Service Worker Registration & Update Bar ----
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
+
+    const showUpdatePrompt = (worker) => {
+      const bar = document.getElementById("updateBar");
+      const btn = document.getElementById("updateBtn");
+      if (!bar || !btn) return;
+      bar.style.display = "flex";
+      btn.onclick = () => worker.postMessage({ type: "SKIP_WAITING" });
+    };
+
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => {
+        if (reg.waiting) showUpdatePrompt(reg.waiting);
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) {
+              showUpdatePrompt(nw);
+            }
+          });
+        });
+      })
+      .catch(() => {});
+  }
+
+  // ---- Initial Boot ----
+  renderKanaGrid();
+  renderProgress();
+  ensureManifest().then(() => renderProgress());
+})();

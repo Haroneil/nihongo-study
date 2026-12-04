@@ -1,0 +1,52 @@
+NihongoAI — 辭典詞庫來源與授權
+
+日語詞形、讀音、詞性與保留作來源參照的英文釋義來自 JMdict。
+原作者：James William Breen 及 Electronic Dictionary Research and Development Group（EDRDG）。
+按照該組織授權條款使用。
+專案：https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
+授權聲明：https://www.edrdg.org/edrdg/licence.html
+CC BY-SA 4.0：https://creativecommons.org/licenses/by-sa/4.0/
+完整授權：https://creativecommons.org/licenses/by-sa/4.0/legalcode
+資料轉換：https://github.com/scriptin/jmdict-simplified
+快照：3.6.2+20260907165411；辭典日期：2026-09-07。
+
+中文來源釋義：中文維基詞典貢獻者。
+由 Wiktextract / Tatu Ylonen / Kaikki 擷取：https://kaikki.org/zhwiktionary/
+維基詞典快照日期：2026-09-01；授權：CC BY-SA 4.0。
+原詞條及頁面歷史記錄可經中文維基詞典查閱貢獻者資料。
+未收錄第三方書籍等作品的引用及例句。
+
+另行整理的中文核心釋義：NihongoAI 依 JMdict 內容整理，共 1,641 詞。
+保存在獨立的 authoredZh 欄位，不冒充維基詞典文字，亦不與英文詞義編號強行配對。
+內容只涵蓋核心意思，非完整逐義翻譯，仍待日語校對。
+此批改編釋義同樣以 CC BY-SA 4.0 提供。
+
+民間程度參考：Jonathan Waller / Tanos。
+https://www.tanos.co.uk/jlpt/
+Creative Commons BY 授權：https://www.tanos.co.uk/jlpt/sharing/
+資料轉換：https://github.com/Bluskyo/JLPT_Vocabulary
+分級並非官方考試清單，部分為暫定延伸學習安排。
+
+改編辭典資料以 CC BY-SA 4.0 提供。
+修改包括篩選、去重、格式整理、釋義節錄、繁體轉換、中文核心釋義整理、羅馬字、分類及學習分級。
+原始權利人保留其權利；未表示原作者推薦本網站。
+NihongoAI 原創課程及應用程式碼為獨立作品。
+
+可到「設定 → 匯出教材」取得詞條與來源資料。
+中文及英文釋義的來源與編號獨立；頁面不以英文代替中文解說。
+全詞庫已有中文釋義，完整用法、原創例句與校對仍在補充。
+
+百科擴展：JMdict 與 KANJIDIC2，2026-10-28 快照，EDRDG，CC BY-SA 4.0。
+https://www.edrdg.org/wiki/index.php/KANJIDIC_Project
+日文釋義：日文維基詞典貢獻者，2026-10-28 快照，CC BY-SA 4.0。
+https://ja.wiktionary.org/　https://kaikki.org/jawiktionary/
+中文維基詞典資料快照：2026-10-27；詞義按寫法、讀音與詞性保守配對，並非逐義互譯。
+
+百科繁體中文詞義及部分漢字中文詞義：Tomoshi (Y1Z)，CC BY-SA 4.0，版本 v2026-10-13。
+https://github.com/tomoshi-app/tomoshi-dict-data
+翻譯由電腦輔助生成並以另一模型審核，並非逐項人工校對。本站只按詞條 ID 與獨一無二的原文詞義對應，保留寫法及讀音限制；未使用該資料的例句。
+
+句型與接續索引：国立国語研究所・パルデシ プラシャント・砂川 有里子，日本語文型データベース（バージョン2026.01），CC BY 4.0。
+https://doi.org/10.15084/0002000610　https://creativecommons.org/licenses/by/4.0/
+索引依 W1ght 的 Yomitan 轉換檔整理：https://github.com/W1ght/ninjal-bunkei-yomitan
+修改包括匯總同一項的不同寫法、整理功能分類及接續格式，並連接本站原創中文說明與例句。未收錄該資料庫的解釋文字和例句；分類不代表官方 JLPT 分級。

@@ -8,6 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="にほんごN5-N1" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23e11d48'/%3E%3Cstop offset='100%25' stop-color='%23fb7185'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Ctext x='90' y='118' font-size='96' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E%E3%81%82%3C/text%3E%3C/svg%3E" />
   <title>にほんご ゼロから｜N5–N1 離線日文學習</title>
   <style>
@@ -989,6 +990,60 @@
       gap: 8px;
       margin-top: 14px;
     }
+
+    /* ===== Extension styles ===== */
+    ruby rt { font-size: 0.55em; color: var(--text-muted); font-weight: 500; }
+    .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .filter-row .input-box { width: auto; min-width: 180px; flex: 0 1 260px; }
+    .count-text { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .more-wrap { text-align: center; margin: 16px 0 24px; }
+    .check-line { font-size: 13px; color: var(--text-muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .badge-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+    .pos-tag { font-size: 11px; color: var(--text-muted); background: var(--surface-soft); border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+    .vocab-en { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .vocab-note { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .ex-block { margin-top: 8px; padding: 8px 10px; background: var(--surface-soft); border-radius: var(--radius-sm); font-size: 13px; }
+    .ex-jp { font-family: var(--font-jp); font-size: 15px; line-height: 2; }
+    .ex-zh { color: var(--text-muted); }
+    .ex-speak { border: none; background: none; cursor: pointer; font-size: 14px; padding: 0 4px; }
+    .grammar-exp { font-size: 13px; color: var(--text); margin-top: 4px; }
+    .grammar-mist { font-size: 12px; color: var(--warning); margin-top: 4px; }
+    .deep-list details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 10px; padding: 10px 14px; }
+    .deep-list summary { cursor: pointer; font-weight: 700; }
+    .deep-list table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0; }
+    .deep-list th, .deep-list td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+    .deep-list th { background: var(--surface-soft); }
+    .verb-layout { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 820px) { .verb-layout { grid-template-columns: 280px 1fr; } }
+    .verb-list { max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .verb-item { text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 8px 12px; cursor: pointer; font-family: inherit; font-size: 14px; }
+    .verb-item.active { border-color: var(--primary); background: var(--primary-soft); }
+    .verb-item small { color: var(--text-muted); margin-left: 6px; }
+    .verb-forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+    .verb-form { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; background: var(--surface); font-family: inherit; text-align: left; }
+    .verb-form span { display: block; font-size: 11px; color: var(--text-muted); }
+    .verb-form b { font-family: var(--font-jp); font-size: 16px; }
+    .verb-form em { display: block; font-size: 11px; color: var(--text-muted); font-style: normal; }
+    .kanji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+    .kanji-cell { position: relative; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 10px 4px 6px; cursor: pointer; text-align: center; font-family: inherit; }
+    .kanji-cell .k { font-family: var(--font-jp); font-size: 30px; line-height: 1.1; display: block; }
+    .kanji-cell .m { font-size: 11px; color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kanji-cell .s { position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--success); font-weight: 700; }
+    .book-group h3 { margin: 18px 0 8px; font-size: 15px; }
+    .book-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .book-link { text-decoration: none; color: var(--text); border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+    .book-link small { color: var(--text-muted); font-weight: 500; margin-left: 4px; }
+    .quiz-type { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+    .quiz-explain { margin-top: 10px; font-size: 13px; color: var(--text-muted); text-align: center; min-height: 0; }
+    .stroke-stage { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); width: 240px; height: 240px; margin: 0 auto; }
+    .stroke-stage svg { width: 100%; height: 100%; }
+    .stroke-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .pack-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+    .pack-item:first-child { border-top: none; }
+    .pack-item .t { font-weight: 700; font-size: 14px; }
+    .pack-item .d { font-size: 12px; color: var(--text-muted); }
+    .pack-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .update-bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 12px; border-radius: 12px; z-index: 60; display: flex; align-items: center; gap: 10px; font-size: 13px; }
   </style>
   <link rel="manifest" href="./manifest.json" />
 </head>
@@ -1005,6 +1060,7 @@
       <div class="header-status">
         <span class="offline-pill"><span class="offline-dot"></span>離線就緒</span>
         <span class="overall-progress-pill" id="overallProgressPill">總進度 0%</span>
+        <button class="install-header-btn" id="openVoiceModalBtn" type="button" style="border-color:var(--accent); background:var(--accent-soft); color:var(--accent);">🔊 語音設定</button>
         <button class="install-header-btn" id="openInstallModalBtn" type="button">📲 加到主畫面</button>
       </div>
     </div>
@@ -1015,6 +1071,9 @@
       <button class="nav-btn active" data-tab="kana">五十音圖</button>
       <button class="nav-btn" data-tab="vocab">N5–N1 詞彙</button>
       <button class="nav-btn" data-tab="grammar">N5–N1 文法</button>
+      <button class="nav-btn" data-tab="verbs">動詞變化</button>
+      <button class="nav-btn" data-tab="kanji">漢字</button>
+      <button class="nav-btn" data-tab="books">教材冊</button>
       <button class="nav-btn" data-tab="flashcards">閃卡練習</button>
       <button class="nav-btn" data-tab="quiz">小測驗</button>
       <button class="nav-btn" data-tab="progress">進度與離線設定</button>
@@ -1065,6 +1124,8 @@
             發音提示：口自然張開，像廣東話「呀」的短音。
           </div>
 
+          <button class="btn" id="detailStrokeBtn" type="button" style="width: 100%; margin-bottom:8px;">✍ 筆順動畫</button>
+
           <button class="btn" id="detailMasterBtn" type="button" style="width: 100%;">
             標記為已掌握
           </button>
@@ -1094,16 +1155,13 @@
         <button class="cat-pill" data-level="N1">N1 高級</button>
       </div>
 
-      <div class="cat-pills" id="vocabCategories">
-        <button class="cat-pill active" data-cat="all">全部主題</button>
-        <button class="cat-pill" data-cat="greetings">日常問候</button>
-        <button class="cat-pill" data-cat="numbers">數字與時間</button>
-        <button class="cat-pill" data-cat="travel">旅遊點餐</button>
-        <button class="cat-pill" data-cat="daily">常用詞彙</button>
-        <button class="cat-pill" data-cat="business">職場與抽象</button>
+      <div class="search-row filter-row">
+        <select class="input-box" id="vocabCatSelect" aria-label="主題分類"><option value="all">全部主題</option></select>
+        <span class="count-text" id="vocabCount"></span>
       </div>
 
       <div class="vocab-grid" id="vocabGrid"></div>
+      <div class="more-wrap"><button class="btn" id="vocabMoreBtn" type="button" style="display:none;">顯示更多</button></div>
     </section>
 
     <!-- TAB 3: GRAMMAR (N5-N1) -->
@@ -1128,7 +1186,71 @@
         <button class="cat-pill" data-glevel="N1">N1</button>
       </div>
 
+      <div class="search-row filter-row">
+        <div class="segmented" id="grammarModeSwitch">
+          <button class="seg-btn active" data-gmode="patterns">句型</button>
+          <button class="seg-btn" data-gmode="deep">深化專題</button>
+        </div>
+        <span class="count-text" id="grammarCount"></span>
+      </div>
+
       <div class="grammar-grid" id="grammarGrid"></div>
+      <div class="deep-list" id="grammarDeep" style="display:none;"></div>
+      <div class="more-wrap"><button class="btn" id="grammarMoreBtn" type="button" style="display:none;">顯示更多</button></div>
+    </section>
+
+    <!-- TAB: VERB CONJUGATION -->
+    <section class="tab-panel" id="tab-verbs">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">動詞變化表</h2>
+          <p class="panel-desc">201 個常用動詞，附 20 多種變化形（ます形、て形、可能形、使役形…），點擊可朗讀。</p>
+        </div>
+      </div>
+      <div class="search-row"><input class="input-box" id="verbSearch" type="search" placeholder="搜尋動詞（漢字或假名）..." /></div>
+      <div class="cat-pills" id="verbLevels">
+        <button class="cat-pill active" data-vlevel="ALL">全部等級</button>
+        <button class="cat-pill" data-vlevel="N5">N5</button>
+        <button class="cat-pill" data-vlevel="N4">N4</button>
+        <button class="cat-pill" data-vlevel="N3">N3</button>
+        <button class="cat-pill" data-vlevel="N2">N2</button>
+        <button class="cat-pill" data-vlevel="N1">N1</button>
+      </div>
+      <div class="verb-layout">
+        <div class="verb-list" id="verbList"></div>
+        <div class="card verb-detail" id="verbDetail"></div>
+      </div>
+    </section>
+
+    <!-- TAB: KANJI -->
+    <section class="tab-panel" id="tab-kanji">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">漢字音訓讀與筆畫</h2>
+          <p class="panel-desc">180 個 N5–N1 常用漢字：意思、音讀、訓讀、筆畫數與部首，點擊可朗讀。五十音另有筆順動畫（五十音圖 → ✍ 筆順動畫）。</p>
+        </div>
+      </div>
+      <div class="search-row"><input class="input-box" id="kanjiSearch" type="search" placeholder="搜尋漢字、意思或讀音..." /></div>
+      <div class="cat-pills" id="kanjiLevels">
+        <button class="cat-pill active" data-klevel="ALL">全部等級</button>
+        <button class="cat-pill" data-klevel="N5">N5</button>
+        <button class="cat-pill" data-klevel="N4">N4</button>
+        <button class="cat-pill" data-klevel="N3">N3</button>
+        <button class="cat-pill" data-klevel="N2">N2</button>
+        <button class="cat-pill" data-klevel="N1">N1</button>
+      </div>
+      <div class="kanji-grid" id="kanjiGrid"></div>
+    </section>
+
+    <!-- TAB: TOPIC BOOKS -->
+    <section class="tab-panel" id="tab-books">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">離線教材冊（107 冊）</h2>
+          <p class="panel-desc">文法、生活會話、詞語比較、閱讀聆聽等延伸教材。開啟過的冊會自動快取，或到「進度與離線設定」一次過下載。</p>
+        </div>
+      </div>
+      <div id="booksList"><div class="card" style="color:var(--text-muted);">讀取中…</div></div>
     </section>
 
     <!-- TAB 4: FLASHCARDS -->
@@ -1156,6 +1278,7 @@
           <button class="cat-pill" data-fclevel="N1">N1</button>
         </div>
 
+        <label class="check-line"><input type="checkbox" id="fcOnlyNew" /> 只練未掌握</label>
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--text-muted); font-weight:600;">
           <span id="fcCounter">第 1 / 46 張</span>
           <button class="btn" id="fcShuffleBtn" type="button" style="min-height:34px; padding:4px 12px; font-size:13px;">🔀 隨機洗牌</button>
@@ -1185,12 +1308,15 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">10 題快速小測驗</h2>
-            <p class="panel-desc">選擇假名或 JLPT 等級單字，立即測試認讀反應。</p>
+            <p class="panel-desc">假名、單字、文法練習題、動詞變化，答錯會自動加入錯題本。</p>
           </div>
           <div class="segmented" id="quizModeSwitch">
             <button class="seg-btn active" data-qmode="hiragana">平假名</button>
             <button class="seg-btn" data-qmode="katakana">片假名</button>
             <button class="seg-btn" data-qmode="vocab">N5–N1 單字</button>
+            <button class="seg-btn" data-qmode="ex">文法／讀音練習</button>
+            <button class="seg-btn" data-qmode="verb">動詞變化</button>
+            <button class="seg-btn" data-qmode="wrong">錯題本 <span id="wrongBadge" class="badge-count">0</span></button>
           </div>
         </div>
 
@@ -1210,6 +1336,7 @@
           </div>
 
           <div class="quiz-prompt">
+            <div class="quiz-type" id="quizType"></div>
             <div class="quiz-char" id="quizPromptChar">あ</div>
             <div style="margin-top:10px;">
               <button class="btn" id="quizSpeakBtn" type="button" style="min-height:36px; padding:4px 12px; font-size:13px;">🔊 聽發音</button>
@@ -1218,6 +1345,7 @@
 
           <div class="quiz-options" id="quizOptions"></div>
 
+          <div class="quiz-explain" id="quizExplain"></div>
           <div id="quizFeedback" style="margin-top:14px; font-weight:600; font-size:14px; min-height:22px; text-align:center;"></div>
 
           <div id="quizSummary" style="display:none; text-align:center; padding:12px 0;">
@@ -1272,6 +1400,13 @@
       </div>
 
       <div class="card" style="margin-bottom:16px;">
+        <h3 style="margin:0 0 6px; font-size:16px;">📦 離線資料包與儲存空間</h3>
+        <p style="margin:0 0 10px; font-size:14px; color:var(--text-muted);">基本詞彙、文法、動詞、漢字及練習題（約 7 MB）會在安裝時自動快取。下面為可選的大型資料，按需要下載：</p>
+        <div class="pack-list" id="packList"></div>
+        <p class="count-text" id="storageInfo" style="margin:10px 0 0;"></p>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
         <h3 style="margin:0 0 6px; font-size:16px;">📲 加到手機／平板主畫面（PWA 離線模式）</h3>
         <p style="margin:0 0 8px; font-size:14px; color:var(--text-muted);">
           搭配隨附的 PWA 部署壓縮包（上傳至 GitHub Pages、Cloudflare Pages 或 Netlify 等免費 HTTPS 空間），即可真正離線緩存並像 App 一樣全螢幕開啟：
@@ -1295,6 +1430,18 @@
       <div class="card" style="margin-bottom:16px;">
         <h3 style="margin:0 0 6px; font-size:16px;">個人學習筆記（自動離線儲存）</h3>
         <textarea class="notes-area" id="personalNotes" placeholder="寫下你的記憶口訣、易混淆的假名或文法筆記..."></textarea>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="margin:0 0 6px; font-size:16px;">資料來源與授權</h3>
+        <p style="margin:0; font-size:13px; color:var(--text-muted); line-height:1.8;">
+          詞彙、文法、例句、練習題及教材冊內容：NihongoSelfLearn V.004，授權詳情見
+          <a href="data/license-lexicon-attribution.txt" target="_blank" rel="noopener">詞典來源及授權</a>、
+          <a href="data/license-lexical-lessons.txt" target="_blank" rel="noopener">語料來源及授權</a>。<br>
+          筆順資料：KanjiVG（CC BY-SA 3.0，<a href="data/kanjivg-LICENSE.txt" target="_blank" rel="noopener">授權全文</a>）。<br>
+          離線語音：Open JTalk（<a href="speech/openjtalk/NOTICES.txt" target="_blank" rel="noopener">授權聲明</a>）。<br>
+          <span id="appVersion"></span>
+        </p>
       </div>
 
       <div class="card">
@@ -1325,6 +1472,63 @@
         <button class="btn btn-primary" id="installCloseBtn" type="button">明白</button>
       </div>
     </div>
+  </div>
+
+  <!-- Voice Settings Modal -->
+  <div class="modal-backdrop" id="voiceModal">
+    <div class="modal-box">
+      <h3>🔊 語音發音設定</h3>
+      <p>由於 iOS Safari 預設會由網頁決定聲線同語速，你可以喺度直接揀返你下載咗嘅日文聲線（例如 O-ren）同調整速度：</p>
+      <div style="margin-bottom:14px;">
+        <label for="engineSelect" style="display:block; font-size:13px; font-weight:700; margin-bottom:6px;">語音引擎</label>
+        <select id="engineSelect" class="input-box" style="width:100%;">
+          <option value="system">系統語音（Web Speech API）</option>
+          <option value="offline">離線語音（Open JTalk，需先下載語音包）</option>
+        </select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label for="voiceSelect" style="display:block; font-size:13px; font-weight:700; margin-bottom:6px;">日文聲線（發音人）</label>
+        <select id="voiceSelect" class="input-box" style="width:100%;">
+          <option value="">系統自動（跟隨瀏覽器預設）</option>
+        </select>
+      </div>
+      <div style="margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label for="rateRange" style="font-size:13px; font-weight:700;">發音速度</label>
+          <span id="rateValueLabel" style="font-size:13px; font-weight:700; color:var(--primary);">0.9x</span>
+        </div>
+        <input id="rateRange" type="range" min="0.5" max="1.4" step="0.05" value="0.9" style="width:100%; accent-color:var(--primary);" />
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          <button type="button" class="cat-pill" data-rate-preset="0.6">0.6x 超慢</button>
+          <button type="button" class="cat-pill" data-rate-preset="0.75">0.75x 慢速</button>
+          <button type="button" class="cat-pill" data-rate-preset="0.9">0.9x 自然</button>
+          <button type="button" class="cat-pill" data-rate-preset="1.1">1.1x 偏快</button>
+        </div>
+      </div>
+      <div class="modal-actions" style="justify-content:space-between;">
+        <button class="btn" id="voiceTestBtn" type="button">🔊 試聽發音</button>
+        <button class="btn btn-primary" id="voiceCloseBtn" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stroke Order Modal -->
+  <div class="modal-backdrop" id="strokeModal">
+    <div class="modal-box">
+      <h3 id="strokeTitle">筆順</h3>
+      <div class="stroke-stage"><svg id="strokeSvg" viewBox="0 0 109 109" aria-label="筆順動畫"></svg></div>
+      <p id="strokeMeta" style="margin:8px 0; font-size:13px;"></p>
+      <div class="stroke-tabs" id="strokeChars"></div>
+      <div class="modal-actions" style="justify-content:space-between;">
+        <button class="btn" id="strokeReplayBtn" type="button">▶ 重播</button>
+        <button class="btn btn-primary" id="strokeCloseBtn" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="update-bar" id="updateBar" style="display:none;">
+    <span>有新版本可用</span>
+    <button class="btn btn-primary" id="updateBtn" type="button" style="min-height:32px; padding:4px 12px;">立即更新</button>
   </div>
 
   <!-- Reset Confirm Modal -->
@@ -1524,31 +1728,32 @@
 
     const STORAGE_KEY = "nihongo_zero_offline_v1";
 
-    function loadState() {
-      const defaults = {
-        masteredHira: [],
-        masteredKata: [],
-        masteredVocab: [],
-        masteredGrammar: [],
-        bestQuiz: 0,
-        quizCount: 0,
-        notes: ""
+    // Normalise any stored / imported object into a complete, valid state.
+    // Older saves (without wrong / speechEngine) remain fully compatible.
+    function normalizeState(parsed) {
+      const p = parsed && typeof parsed === "object" ? parsed : {};
+      const arr = (x) => (Array.isArray(x) ? x : []);
+      return {
+        masteredHira: arr(p.masteredHira),
+        masteredKata: arr(p.masteredKata),
+        masteredVocab: arr(p.masteredVocab),
+        masteredGrammar: arr(p.masteredGrammar),
+        wrong: arr(p.wrong).slice(-300),
+        bestQuiz: Number(p.bestQuiz) || 0,
+        quizCount: Number(p.quizCount) || 0,
+        notes: typeof p.notes === "string" ? p.notes : "",
+        speechRate: Number(p.speechRate) || 0.9,
+        speechVoice: typeof p.speechVoice === "string" ? p.speechVoice : "",
+        speechEngine: p.speechEngine === "offline" ? "offline" : "system"
       };
+    }
+
+    function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaults;
-        const parsed = JSON.parse(raw);
-        return {
-          masteredHira: Array.isArray(parsed.masteredHira) ? parsed.masteredHira : [],
-          masteredKata: Array.isArray(parsed.masteredKata) ? parsed.masteredKata : [],
-          masteredVocab: Array.isArray(parsed.masteredVocab) ? parsed.masteredVocab : [],
-          masteredGrammar: Array.isArray(parsed.masteredGrammar) ? parsed.masteredGrammar : [],
-          bestQuiz: Number(parsed.bestQuiz) || 0,
-          quizCount: Number(parsed.quizCount) || 0,
-          notes: typeof parsed.notes === "string" ? parsed.notes : ""
-        };
+        return normalizeState(raw ? JSON.parse(raw) : null);
       } catch (e) {
-        return defaults;
+        return normalizeState(null);
       }
     }
 
@@ -1591,7 +1796,47 @@
       showToast._timer = setTimeout(() => el.classList.remove("show"), 2200);
     }
 
+    function getJapaneseVoices() {
+      if (!("speechSynthesis" in window)) return [];
+      return window.speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith("ja"));
+    }
+
+    function populateVoiceList() {
+      const sel = document.getElementById("voiceSelect");
+      if (!sel) return;
+      const jpVoices = getJapaneseVoices();
+      const current = state.speechVoice || "";
+      sel.innerHTML = '<option value="">系統自動（跟隨瀏覽器預設）</option>' +
+        jpVoices.map((v) => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join("");
+      if (current && jpVoices.some((v) => v.name === current)) {
+        sel.value = current;
+      }
+    }
+
+    // Optional offline Open JTalk engine (speech/ pack, downloaded on demand).
+    let offlineSpeech = null;
+    async function speakOffline(text) {
+      if (!offlineSpeech) offlineSpeech = import("./speech/offline-player.js");
+      const m = await offlineSpeech;
+      const r = Math.min(1.5, Math.max(0.5, Number(state.speechRate) || 0.9));
+      await m.playJapanese(text, r);
+    }
+
     function speakJP(text) {
+      text = String(text == null ? "" : text).replace(/\[[^\]]*\]/g, "").trim();
+      if (!text) return;
+      if (state.speechEngine === "offline") {
+        try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+        speakOffline(text).catch(() => {
+          showToast("離線語音未能啟動，已改用系統語音。");
+          speakSystem(text);
+        });
+        return;
+      }
+      speakSystem(text);
+    }
+
+    function speakSystem(text) {
       if (!("speechSynthesis" in window)) {
         showToast("此裝置瀏覽器不支援語音朗讀，請參考羅馬音。");
         return;
@@ -1600,10 +1845,18 @@
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = "ja-JP";
-        utter.rate = 0.88;
-        const voices = window.speechSynthesis.getVoices();
-        const jpVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("ja"));
-        if (jpVoice) utter.voice = jpVoice;
+        utter.rate = Number(state.speechRate) || 0.9;
+        const jpVoices = getJapaneseVoices();
+        let chosen = null;
+        if (state.speechVoice) {
+          chosen = jpVoices.find((v) => v.name === state.speechVoice) || null;
+        }
+        if (chosen) {
+          utter.voice = chosen;
+        } else if (!state.speechVoice && jpVoices.length > 0) {
+          const enhanced = jpVoices.find((v) => /o-ren|oren|kyoko|hattori|siri|enhanced|premium/i.test(v.name));
+          if (enhanced) utter.voice = enhanced;
+        }
         window.speechSynthesis.speak(utter);
       } catch (e) {
         showToast("未能啟動語音朗讀。");
@@ -1623,6 +1876,48 @@
     const installModal = document.getElementById("installModal");
     document.getElementById("openInstallModalBtn").addEventListener("click", () => installModal.classList.add("open"));
     document.getElementById("installCloseBtn").addEventListener("click", () => installModal.classList.remove("open"));
+
+    // Voice Settings Modal
+    const voiceModal = document.getElementById("voiceModal");
+    const rateRange = document.getElementById("rateRange");
+    const rateValueLabel = document.getElementById("rateValueLabel");
+    const voiceSelect = document.getElementById("voiceSelect");
+
+    function syncVoiceUI() {
+      const r = Number(state.speechRate) || 0.9;
+      rateRange.value = String(r);
+      rateValueLabel.textContent = r.toFixed(2).replace(/\.00$/, "") + "x";
+      populateVoiceList();
+    }
+
+    document.getElementById("openVoiceModalBtn").addEventListener("click", () => {
+      syncVoiceUI();
+      voiceModal.classList.add("open");
+    });
+    document.getElementById("voiceCloseBtn").addEventListener("click", () => voiceModal.classList.remove("open"));
+    voiceSelect.addEventListener("change", () => {
+      state.speechVoice = voiceSelect.value;
+      saveState();
+    });
+    rateRange.addEventListener("input", () => {
+      state.speechRate = parseFloat(rateRange.value);
+      rateValueLabel.textContent = state.speechRate.toFixed(2).replace(/\.00$/, "") + "x";
+      saveState();
+    });
+    document.getElementById("voiceModal").addEventListener("click", (e) => {
+      const preset = e.target.closest("[data-rate-preset]");
+      if (!preset) return;
+      state.speechRate = parseFloat(preset.dataset.ratePreset);
+      syncVoiceUI();
+      saveState();
+    });
+    document.getElementById("voiceTestBtn").addEventListener("click", () => {
+      speakJP("おはようございます。日本語の勉強、頑張りましょう！");
+    });
+    if ("speechSynthesis" in window && typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", populateVoiceList);
+    }
+    syncVoiceUI();
 
     // TAB 1: KANA
     function renderKanaGrid() {
@@ -1693,531 +1988,7 @@
       renderKanaGrid();
     });
 
-    // TAB 2: VOCAB
-    function renderVocab() {
-      const grid = document.getElementById("vocabGrid");
-      const q = vocabQuery.trim().toLowerCase();
-      const filtered = VOCAB_DATA.filter((v) => {
-        const lvlOk = vocabLevel === "ALL" || v.level === vocabLevel;
-        const catOk = vocabCat === "all" || v.cat === vocabCat;
-        const qOk = !q || v.jp.toLowerCase().includes(q) || v.kana.toLowerCase().includes(q) || v.romaji.toLowerCase().includes(q) || v.meaning.toLowerCase().includes(q);
-        return lvlOk && catOk && qOk;
-      });
-
-      if (filtered.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; color:var(--text-muted);">找不到符合的單字，請嘗試調整等級或關鍵字。</div>';
-        return;
-      }
-
-      grid.innerHTML = filtered.map((v) => {
-        const learned = state.masteredVocab.includes(v.id);
-        return `
-          <div class="vocab-card ${learned ? "mastered" : ""}">
-            <div>
-              <div class="vocab-top">
-                <div>
-                  <div class="vocab-jp">${v.jp}</div>
-                  <div class="vocab-kana">${v.kana}</div>
-                </div>
-                <span class="jlpt-badge jlpt-${v.level}">${v.level}</span>
-              </div>
-              <div class="vocab-romaji">${v.romaji}</div>
-              <div class="vocab-meaning">${v.meaning}</div>
-            </div>
-            <div class="vocab-actions">
-              <button type="button" class="icon-btn" data-speak="${v.kana}">🔊 發音</button>
-              <button type="button" class="icon-btn ${learned ? "learned" : ""}" data-toggle-vocab="${v.id}">
-                ${learned ? "✓ 已學會" : "標記已學會"}
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    document.getElementById("vocabSearch").addEventListener("input", (e) => {
-      vocabQuery = e.target.value;
-      renderVocab();
-    });
-
-    document.getElementById("vocabLevels").addEventListener("click", (e) => {
-      const btn = e.target.closest(".cat-pill");
-      if (!btn) return;
-      vocabLevel = btn.dataset.level;
-      document.querySelectorAll("#vocabLevels .cat-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      renderVocab();
-    });
-
-    document.getElementById("vocabCategories").addEventListener("click", (e) => {
-      const btn = e.target.closest(".cat-pill");
-      if (!btn) return;
-      vocabCat = btn.dataset.cat;
-      document.querySelectorAll("#vocabCategories .cat-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      renderVocab();
-    });
-
-    document.getElementById("vocabGrid").addEventListener("click", (e) => {
-      const spk = e.target.closest("[data-speak]");
-      if (spk) {
-        speakJP(spk.dataset.speak);
-        return;
-      }
-      const tog = e.target.closest("[data-toggle-vocab]");
-      if (tog) {
-        const id = tog.dataset.toggleVocab;
-        const idx = state.masteredVocab.indexOf(id);
-        if (idx >= 0) state.masteredVocab.splice(idx, 1);
-        else state.masteredVocab.push(id);
-        saveState();
-        renderVocab();
-      }
-    });
-
-    // TAB 3: GRAMMAR
-    function renderGrammar() {
-      const grid = document.getElementById("grammarGrid");
-      const q = grammarQuery.trim().toLowerCase();
-      const filtered = GRAMMAR_DATA.filter((g) => {
-        const lvlOk = grammarLevel === "ALL" || g.level === grammarLevel;
-        const qOk = !q || g.pattern.toLowerCase().includes(q) || g.meaning.toLowerCase().includes(q) || g.exJp.toLowerCase().includes(q) || g.exZh.toLowerCase().includes(q);
-        return lvlOk && qOk;
-      });
-
-      if (filtered.length === 0) {
-        grid.innerHTML = '<div class="card" style="grid-column:1/-1; text-align:center; color:var(--text-muted);">找不到符合的文法句型。</div>';
-        return;
-      }
-
-      grid.innerHTML = filtered.map((g) => {
-        const learned = state.masteredGrammar.includes(g.id);
-        return `
-          <div class="grammar-card ${learned ? "mastered" : ""}">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <div class="grammar-pattern">${g.pattern}</div>
-              <span class="jlpt-badge jlpt-${g.level}">${g.level}</span>
-            </div>
-            <div><span class="grammar-form">${g.form}</span></div>
-            <div style="font-size:14px; font-weight:600;">${g.meaning}</div>
-            <div class="grammar-example">
-              <div class="grammar-ex-jp">${g.exJp}</div>
-              <div style="color:var(--text-muted); font-size:12px;">${g.exRomaji}</div>
-              <div style="margin-top:4px;">${g.exZh}</div>
-            </div>
-            <div class="vocab-actions">
-              <button type="button" class="icon-btn" data-gspeak="${g.exJp}">🔊 朗讀例句</button>
-              <button type="button" class="icon-btn ${learned ? "learned" : ""}" data-toggle-grammar="${g.id}">
-                ${learned ? "✓ 已掌握" : "標記已掌握"}
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    document.getElementById("grammarSearch").addEventListener("input", (e) => {
-      grammarQuery = e.target.value;
-      renderGrammar();
-    });
-
-    document.getElementById("grammarLevels").addEventListener("click", (e) => {
-      const btn = e.target.closest(".cat-pill");
-      if (!btn) return;
-      grammarLevel = btn.dataset.glevel;
-      document.querySelectorAll("#grammarLevels .cat-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      renderGrammar();
-    });
-
-    document.getElementById("grammarGrid").addEventListener("click", (e) => {
-      const spk = e.target.closest("[data-gspeak]");
-      if (spk) {
-        speakJP(spk.dataset.gspeak);
-        return;
-      }
-      const tog = e.target.closest("[data-toggle-grammar]");
-      if (tog) {
-        const id = tog.dataset.toggleGrammar;
-        const idx = state.masteredGrammar.indexOf(id);
-        if (idx >= 0) state.masteredGrammar.splice(idx, 1);
-        else state.masteredGrammar.push(id);
-        saveState();
-        renderGrammar();
-      }
-    });
-
-    // TAB 4: FLASHCARDS
-    function setFlashcardDeck(deck) {
-      fcDeck = deck;
-      const lvlBar = document.getElementById("fcLevelFilter");
-      if (deck === "vocab") {
-        lvlBar.style.display = "flex";
-        fcItems = fcLevel === "ALL" ? [...VOCAB_DATA] : VOCAB_DATA.filter((v) => v.level === fcLevel);
-      } else if (deck === "grammar") {
-        lvlBar.style.display = "flex";
-        fcItems = fcLevel === "ALL" ? [...GRAMMAR_DATA] : GRAMMAR_DATA.filter((g) => g.level === fcLevel);
-      } else {
-        lvlBar.style.display = "none";
-        fcItems = [...VALID_KANA];
-      }
-      fcIndex = 0;
-      fcFlipped = false;
-      renderFlashcard();
-    }
-
-    function renderFlashcard() {
-      const item = fcItems[fcIndex] || fcItems[0];
-      const total = fcItems.length;
-      document.getElementById("fcCounter").textContent = `第 ${fcIndex + 1} / ${total} 張`;
-
-      const badgeEl = document.getElementById("fcBadge");
-      const mainEl = document.getElementById("fcMain");
-      const subEl = document.getElementById("fcSub");
-      const meanEl = document.getElementById("fcMeaning");
-      const hintEl = document.getElementById("fcHint");
-
-      if (fcDeck === "vocab") {
-        badgeEl.textContent = `${item.level} 單字`;
-        mainEl.textContent = item.jp;
-        mainEl.style.fontSize = item.jp.length > 6 ? "28px" : "38px";
-        subEl.textContent = `${item.kana} (${item.romaji})`;
-        meanEl.textContent = item.meaning;
-      } else if (fcDeck === "grammar") {
-        badgeEl.textContent = `${item.level} 文法`;
-        mainEl.textContent = item.pattern;
-        mainEl.style.fontSize = "30px";
-        subEl.textContent = `${item.form}`;
-        meanEl.textContent = `${item.meaning}｜例：${item.exJp}`;
-      } else {
-        badgeEl.textContent = fcDeck === "hiragana" ? "平假名" : "片假名";
-        mainEl.textContent = fcDeck === "hiragana" ? item.hira : item.kata;
-        mainEl.style.fontSize = "56px";
-        subEl.textContent = `羅馬音：${item.romaji}`;
-        meanEl.textContent = fcDeck === "hiragana" ? `對應片假名：${item.kata}` : `對應平假名：${item.hira}`;
-      }
-
-      subEl.style.display = fcFlipped ? "block" : "none";
-      meanEl.style.display = fcFlipped ? "block" : "none";
-      hintEl.textContent = fcFlipped ? "點擊卡片返回正面" : "點擊卡片翻開答案";
-    }
-
-    document.getElementById("fcDeckSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
-      document.querySelectorAll("#fcDeckSwitch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      setFlashcardDeck(btn.dataset.deck);
-    });
-
-    document.getElementById("fcLevelFilter").addEventListener("click", (e) => {
-      const btn = e.target.closest(".cat-pill");
-      if (!btn) return;
-      fcLevel = btn.dataset.fclevel;
-      document.querySelectorAll("#fcLevelFilter .cat-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      setFlashcardDeck(fcDeck);
-    });
-
-    document.getElementById("flashcardBox").addEventListener("click", () => {
-      fcFlipped = !fcFlipped;
-      renderFlashcard();
-    });
-
-    document.getElementById("fcShuffleBtn").addEventListener("click", () => {
-      for (let i = fcItems.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [fcItems[i], fcItems[j]] = [fcItems[j], fcItems[i]];
-      }
-      fcIndex = 0;
-      fcFlipped = false;
-      renderFlashcard();
-      showToast("已重新洗牌！");
-    });
-
-    document.getElementById("fcSpeakBtn").addEventListener("click", () => {
-      const item = fcItems[fcIndex];
-      if (!item) return;
-      if (fcDeck === "vocab") speakJP(item.kana);
-      else if (fcDeck === "grammar") speakJP(item.exJp);
-      else speakJP(item.hira);
-    });
-
-    document.getElementById("fcNextStillBtn").addEventListener("click", () => {
-      fcIndex = (fcIndex + 1) % fcItems.length;
-      fcFlipped = false;
-      renderFlashcard();
-    });
-
-    document.getElementById("fcGotItBtn").addEventListener("click", () => {
-      const item = fcItems[fcIndex];
-      const key =
-        fcDeck === "hiragana" ? "masteredHira" :
-        fcDeck === "katakana" ? "masteredKata" :
-        fcDeck === "grammar" ? "masteredGrammar" : "masteredVocab";
-      if (!state[key].includes(item.id)) {
-        state[key].push(item.id);
-        saveState();
-        renderKanaGrid();
-        renderVocab();
-        renderGrammar();
-      }
-      fcIndex = (fcIndex + 1) % fcItems.length;
-      fcFlipped = false;
-      renderFlashcard();
-      showToast("已記錄為掌握！");
-    });
-
-    // TAB 5: QUIZ
-    function shuffleArray(arr) {
-      const copy = [...arr];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
-    }
-
-    function startQuiz() {
-      let pool;
-      const qLvlBar = document.getElementById("quizLevelFilter");
-      if (quizMode === "vocab") {
-        qLvlBar.style.display = "flex";
-        pool = quizLevel === "ALL" ? VOCAB_DATA : VOCAB_DATA.filter((v) => v.level === quizLevel);
-      } else {
-        qLvlBar.style.display = "none";
-        pool = VALID_KANA;
-      }
-
-      const count = Math.min(10, pool.length);
-      const picked = shuffleArray(pool).slice(0, count);
-      quizQuestions = picked.map((target) => {
-        const distractors = shuffleArray(pool.filter((x) => x.id !== target.id)).slice(0, 3);
-        const options = shuffleArray([target, ...distractors]);
-        return { target, options };
-      });
-      quizIdx = 0;
-      quizScore = 0;
-      quizLocked = false;
-      document.getElementById("quizSummary").style.display = "none";
-      document.getElementById("quizOptions").style.display = "grid";
-      document.querySelector(".quiz-prompt").style.display = "block";
-      renderQuizQuestion();
-    }
-
-    function renderQuizQuestion() {
-      const q = quizQuestions[quizIdx];
-      document.getElementById("quizStep").textContent = `題目 ${quizIdx + 1} / ${quizQuestions.length}`;
-      document.getElementById("quizScoreText").textContent = `得分：${quizScore}`;
-      document.getElementById("quizFeedback").textContent = "";
-
-      const promptEl = document.getElementById("quizPromptChar");
-      if (quizMode === "vocab") {
-        promptEl.textContent = q.target.jp;
-        promptEl.style.fontSize = q.target.jp.length > 6 ? "28px" : "38px";
-      } else {
-        promptEl.textContent = quizMode === "hiragana" ? q.target.hira : q.target.kata;
-        promptEl.style.fontSize = "52px";
-      }
-
-      const optsEl = document.getElementById("quizOptions");
-      optsEl.innerHTML = q.options.map((opt) => {
-        const label = quizMode === "vocab" ? opt.meaning : opt.romaji;
-        return `<button type="button" class="quiz-opt" data-opt-id="${opt.id}">${label}</button>`;
-      }).join("");
-    }
-
-    document.getElementById("quizOptions").addEventListener("click", (e) => {
-      if (quizLocked) return;
-      const btn = e.target.closest(".quiz-opt");
-      if (!btn) return;
-      quizLocked = true;
-      const chosenId = btn.dataset.optId;
-      const q = quizQuestions[quizIdx];
-      const isRight = chosenId === q.target.id;
-      if (isRight) quizScore += 1;
-
-      document.querySelectorAll("#quizOptions .quiz-opt").forEach((b) => {
-        b.disabled = true;
-        if (b.dataset.optId === q.target.id) b.classList.add("correct");
-        else if (b === btn && !isRight) b.classList.add("wrong");
-      });
-
-      const answerLabel = quizMode === "vocab" ? q.target.meaning : q.target.romaji;
-      document.getElementById("quizFeedback").textContent = isRight
-        ? "答對了！👏"
-        : `答錯了，正確答案是「${answerLabel}」`;
-      document.getElementById("quizScoreText").textContent = `得分：${quizScore}`;
-
-      setTimeout(() => {
-        quizIdx += 1;
-        quizLocked = false;
-        if (quizIdx < quizQuestions.length) renderQuizQuestion();
-        else finishQuiz();
-      }, 950);
-    });
-
-    function finishQuiz() {
-      state.quizCount += 1;
-      if (quizScore > state.bestQuiz) state.bestQuiz = quizScore;
-      saveState();
-
-      document.querySelector(".quiz-prompt").style.display = "none";
-      document.getElementById("quizOptions").style.display = "none";
-      document.getElementById("quizFeedback").textContent = "";
-      const sum = document.getElementById("quizSummary");
-      sum.style.display = "block";
-      document.getElementById("quizFinalTitle").textContent = `測驗完成：${quizScore} / ${quizQuestions.length} 分`;
-      document.getElementById("quizFinalDesc").textContent =
-        quizScore >= 8 ? "表現非常出色！繼續挑戰下一個難度。" : "多練習閃卡和五十音發音，好快會熟習！";
-    }
-
-    document.getElementById("quizModeSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
-      quizMode = btn.dataset.qmode;
-      document.querySelectorAll("#quizModeSwitch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      startQuiz();
-    });
-
-    document.getElementById("quizLevelFilter").addEventListener("click", (e) => {
-      const btn = e.target.closest(".cat-pill");
-      if (!btn) return;
-      quizLevel = btn.dataset.qlevel;
-      document.querySelectorAll("#quizLevelFilter .cat-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      startQuiz();
-    });
-
-    document.getElementById("quizSpeakBtn").addEventListener("click", () => {
-      const q = quizQuestions[quizIdx];
-      if (!q) return;
-      speakJP(quizMode === "vocab" ? q.target.kana : q.target.hira);
-    });
-
-    document.getElementById("quizRestartBtn").addEventListener("click", startQuiz);
-
-    // TAB 6: PROGRESS & BACKUP
-    function renderProgress() {
-      const totalHira = VALID_KANA.length;
-      const totalKata = VALID_KANA.length;
-      const totalVocab = VOCAB_DATA.length;
-      const totalGrammar = GRAMMAR_DATA.length;
-
-      const hCount = state.masteredHira.length;
-      const kCount = state.masteredKata.length;
-      const vCount = state.masteredVocab.length;
-      const gCount = state.masteredGrammar.length;
-
-      document.getElementById("statHira").textContent = `${hCount} / ${totalHira}`;
-      document.getElementById("barHira").style.width = `${Math.round((hCount / totalHira) * 100)}%`;
-
-      document.getElementById("statKata").textContent = `${kCount} / ${totalKata}`;
-      document.getElementById("barKata").style.width = `${Math.round((kCount / totalKata) * 100)}%`;
-
-      document.getElementById("statVocab").textContent = `${vCount} / ${totalVocab}`;
-      document.getElementById("barVocab").style.width = `${Math.round((vCount / totalVocab) * 100)}%`;
-
-      document.getElementById("statGrammar").textContent = `${gCount} / ${totalGrammar}`;
-      document.getElementById("barGrammar").style.width = `${Math.round((gCount / totalGrammar) * 100)}%`;
-
-      document.getElementById("statBestQuiz").textContent = `${state.bestQuiz} / 10`;
-      document.getElementById("statQuizCount").textContent = `已完成測驗：${state.quizCount} 次`;
-
-      const overallPct = Math.round(((hCount + kCount + vCount + gCount) / (totalHira + totalKata + totalVocab + totalGrammar)) * 100);
-      document.getElementById("overallProgressPill").textContent = `總進度 ${overallPct}%`;
-
-      const levels = ["N5", "N4", "N3", "N2", "N1"];
-      document.getElementById("jlptLevelProgress").innerHTML = levels.map((lvl) => {
-        const vTotal = VOCAB_DATA.filter((v) => v.level === lvl).length;
-        const vDone = VOCAB_DATA.filter((v) => v.level === lvl && state.masteredVocab.includes(v.id)).length;
-        const gTotal = GRAMMAR_DATA.filter((g) => g.level === lvl).length;
-        const gDone = GRAMMAR_DATA.filter((g) => g.level === lvl && state.masteredGrammar.includes(g.id)).length;
-        const total = vTotal + gTotal;
-        const done = vDone + gDone;
-        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-        return `
-          <div class="jlpt-mini-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span class="jlpt-badge jlpt-${lvl}">${lvl}</span>
-              <span style="font-size:12px; font-weight:700;">${done} / ${total}</span>
-            </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    const notesEl = document.getElementById("personalNotes");
-    notesEl.value = state.notes;
-    notesEl.addEventListener("input", () => {
-      state.notes = notesEl.value;
-      saveState();
-    });
-
-    document.getElementById("exportDataBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "nihongo-zero-progress.json";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast("已匯出進度檔案！");
-    });
-
-    document.getElementById("importTriggerBtn").addEventListener("click", () => {
-      document.getElementById("importFileInput").click();
-    });
-
-    document.getElementById("importFileInput").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          state = {
-            masteredHira: Array.isArray(parsed.masteredHira) ? parsed.masteredHira : [],
-            masteredKata: Array.isArray(parsed.masteredKata) ? parsed.masteredKata : [],
-            masteredVocab: Array.isArray(parsed.masteredVocab) ? parsed.masteredVocab : [],
-            masteredGrammar: Array.isArray(parsed.masteredGrammar) ? parsed.masteredGrammar : [],
-            bestQuiz: Number(parsed.bestQuiz) || 0,
-            quizCount: Number(parsed.quizCount) || 0,
-            notes: typeof parsed.notes === "string" ? parsed.notes : ""
-          };
-          notesEl.value = state.notes;
-          saveState();
-          renderKanaGrid();
-          renderVocab();
-          renderGrammar();
-          showToast("已成功匯入進度！");
-        } catch (err) {
-          showToast("檔案格式不正確，未能匯入。");
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = "";
-    });
-
-    const resetModal = document.getElementById("resetModal");
-    document.getElementById("resetOpenModalBtn").addEventListener("click", () => resetModal.classList.add("open"));
-    document.getElementById("resetCancelBtn").addEventListener("click", () => resetModal.classList.remove("open"));
-    document.getElementById("resetConfirmBtn").addEventListener("click", () => {
-      state = { masteredHira: [], masteredKata: [], masteredVocab: [], masteredGrammar: [], bestQuiz: 0, quizCount: 0, notes: "" };
-      notesEl.value = "";
-      saveState();
-      renderKanaGrid();
-      renderVocab();
-      renderGrammar();
-      resetModal.classList.remove("open");
-      showToast("已重設所有學習進度。");
-    });
-
-    // Init
-    renderKanaGrid();
-    renderVocab();
-    renderGrammar();
-    renderFlashcard();
-    startQuiz();
-    renderProgress();
   </script>
-  <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {})); }</script>
+  <script src="js/app.js"></script>
 </body>
 </html>
