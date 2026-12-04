@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.0.0";
+  const APP_VER = "v3.1.0";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -1642,7 +1642,7 @@
     {
       id: "core-data",
       title: "核心詞彙、文法、動詞、漢字與練習題",
-      desc: "約 6.7 MB · 涵蓋 14,965 詞彙、466 句型、201 動詞、180 漢字及 6,692 練習題",
+      desc: "約 6.9 MB · 涵蓋 14,965 詞彙、466 句型、32 深化專題、311 動詞、293 漢字及 6,692 練習題",
       cacheName: "nihongo-data-" + APP_VER,
       getUrls: async () => CORE_DATA_FILES
     },
