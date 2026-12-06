@@ -216,6 +216,24 @@
     }
   }
 
+  let cachedKvg = null;
+  async function openKanjiStrokeModal(k) {
+    if (!strokeModal || !k) return;
+    strokeModal.classList.add("open");
+    strokeTitle.textContent = `漢字筆順動畫：${k.c}（${k.lvl}）`;
+    strokeMeta.textContent = "載入筆順資料中…";
+    strokeSvg.innerHTML = "";
+    if (strokeChars) strokeChars.innerHTML = "";
+    activeStrokeChar = k.c;
+    try {
+      if (!cachedKvg) cachedKvg = await fetchJSON("./data/kanjivg.json");
+      const glyphs = (cachedKvg && cachedKvg.glyphs) || {};
+      drawStrokeGlyph(glyphs[k.c], k.c);
+    } catch (err) {
+      strokeMeta.textContent = "未能讀取筆順資料，請確認網路或快取狀態。";
+    }
+  }
+
   function drawStrokeGlyph(glyph, ch) {
     clearStrokeTimers();
     if (!glyph || !Array.isArray(glyph.paths)) {
@@ -937,9 +955,16 @@
     return box;
   }
 
-  async function refreshKanji() {
+  const KANJI_PAGE = 240;
+  let kanjiFiltered = [];
+  let kanjiShown = KANJI_PAGE;
+
+  async function refreshKanji(resetPage = true) {
     const grid = document.getElementById("kanjiGrid");
+    const countEl = document.getElementById("kanjiCount");
+    const moreBtn = document.getElementById("kanjiMoreBtn");
     if (!grid) return;
+    if (resetPage) kanjiShown = KANJI_PAGE;
     try {
       if (!kanjiData) kanjiData = await fetchJSON("./data/kanji.json");
     } catch (e) {
@@ -948,7 +973,7 @@
     }
 
     const q = kanjiQuery.trim().toLowerCase();
-    const filtered = (kanjiData || []).filter((k) => {
+    kanjiFiltered = (kanjiData || []).filter((k) => {
       if (kanjiLevel !== "ALL" && k.lvl !== kanjiLevel) return false;
       if (!q) return true;
       return (
@@ -956,23 +981,31 @@
         (k.m && k.m.toLowerCase().includes(q)) ||
         (k.rad && k.rad.includes(q)) ||
         (k.on || []).some((r) => r.toLowerCase().includes(q)) ||
-        (k.kun || []).some((r) => r.toLowerCase().includes(q))
+        (k.kun || []).some((r) => r.toLowerCase().includes(q)) ||
+        (k.ex || []).some((w) => w.some((s) => s && s.toLowerCase().includes(q)))
       );
     });
 
     const detailBox = ensureKanjiDetailBox();
-    if (!filtered.length) {
+    const masCount = (state.masteredKanji || []).length;
+    if (countEl) {
+      countEl.textContent = `顯示 ${Math.min(kanjiShown, kanjiFiltered.length).toLocaleString()} / ${kanjiFiltered.length.toLocaleString()} 字（已掌握 ${masCount}）`;
+    }
+
+    if (!kanjiFiltered.length) {
       if (detailBox) detailBox.style.display = "none";
+      if (moreBtn) moreBtn.style.display = "none";
       grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--text-muted); text-align:center;">找不到相符的漢字。</div>';
       return;
     }
 
-    if (!selectedKanjiChar || !filtered.some((k) => k.c === selectedKanjiChar)) {
-      selectedKanjiChar = filtered[0].c;
+    if (!selectedKanjiChar || !kanjiFiltered.some((k) => k.c === selectedKanjiChar)) {
+      selectedKanjiChar = kanjiFiltered[0].c;
     }
 
+    const slice = kanjiFiltered.slice(0, kanjiShown);
     const masSet = new Set(state.masteredKanji || []);
-    grid.innerHTML = filtered
+    grid.innerHTML = slice
       .map((k) => {
         const isSel = k.c === selectedKanjiChar;
         const isMas = masSet.has(k.c);
@@ -985,7 +1018,16 @@
       })
       .join("");
 
-    renderKanjiDetail(filtered.find((k) => k.c === selectedKanjiChar) || filtered[0]);
+    if (moreBtn) {
+      if (kanjiShown < kanjiFiltered.length) {
+        moreBtn.style.display = "inline-flex";
+        moreBtn.textContent = `顯示更多漢字（剩餘 ${(kanjiFiltered.length - kanjiShown).toLocaleString()} 字）`;
+      } else {
+        moreBtn.style.display = "none";
+      }
+    }
+
+    renderKanjiDetail(kanjiFiltered.find((k) => k.c === selectedKanjiChar) || kanjiFiltered[0]);
   }
 
   function renderKanjiDetail(k) {
@@ -996,12 +1038,24 @@
     const onStr = (k.on || []).length ? k.on.join("、") : "—";
     const kunStr = (k.kun || []).length ? k.kun.join("、") : "—";
     const speakSample = (k.kun && k.kun[0] ? k.kun[0].replace(/[.\-]/g, "") : "") || k.c;
+    const exHtml =
+      Array.isArray(k.ex) && k.ex.length
+        ? `<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <strong style="font-size:13px;">常用例詞：</strong>
+            ${k.ex
+              .map(
+                (w) =>
+                  `<button type="button" class="icon-btn" data-speak="${esc(w[0])}" title="點擊朗讀" style="font-size:12px; padding:3px 8px;">🔊 <span style="font-family:var(--font-jp); font-weight:700;">${esc(w[0])}</span>（${esc(w[1])}）${esc(w[2])}</button>`
+              )
+              .join("")}
+          </div>`
+        : "";
 
     box.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:16px;">
-          <div style="font-family:var(--font-jp); font-size:54px; font-weight:800; color:var(--primary); line-height:1;">${esc(k.c)}</div>
-          <div>
+        <div style="display:flex; align-items:flex-start; gap:16px; flex:1; min-width:240px;">
+          <div style="font-family:var(--font-jp); font-size:54px; font-weight:800; color:var(--primary); line-height:1; padding-top:2px;">${esc(k.c)}</div>
+          <div style="flex:1;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:18px;">${esc(k.m)}</strong>
               <span class="jlpt-badge jlpt-${esc(k.lvl)}">${esc(k.lvl)}</span>
@@ -1010,10 +1064,12 @@
             </div>
             <div style="margin-top:6px; font-size:13px;"><strong>音讀：</strong><span style="font-family:var(--font-jp);">${esc(onStr)}</span></div>
             <div style="margin-top:2px; font-size:13px;"><strong>訓讀：</strong><span style="font-family:var(--font-jp);">${esc(kunStr)}</span></div>
+            ${exHtml}
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" data-speak="${esc(k.c)}">🔊 讀漢字</button>
+          <button type="button" class="btn" id="kanjiStrokeBtn" data-kstroke="${esc(k.c)}">✍️ 筆順動畫</button>
           ${speakSample !== k.c ? `<button type="button" class="btn" data-speak="${esc(speakSample)}">🔊 訓讀示範</button>` : ""}
           <button type="button" class="btn ${isMas ? "btn-success" : ""}" id="kanjiMasterToggleBtn" data-kchar="${esc(k.c)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
         </div>
@@ -1026,23 +1082,39 @@
     if (!btn) return;
     kanjiLevel = btn.dataset.klevel;
     document.querySelectorAll("#kanjiLevels [data-klevel]").forEach((b) => b.classList.toggle("active", b === btn));
-    refreshKanji();
+    refreshKanji(true);
   });
   document.getElementById("kanjiSearch")?.addEventListener(
     "input",
     debounce((e) => {
       kanjiQuery = e.target.value;
-      refreshKanji();
+      refreshKanji(true);
     }, 120)
   );
+  document.getElementById("kanjiMoreBtn")?.addEventListener("click", () => {
+    kanjiShown += KANJI_PAGE;
+    refreshKanji(false);
+  });
   document.getElementById("kanjiGrid")?.addEventListener("click", (e) => {
     const cell = e.target.closest("[data-kanji-ch]");
     if (!cell) return;
     selectedKanjiChar = cell.dataset.kanjiCh;
     speakJP(selectedKanjiChar);
-    refreshKanji();
+    document.querySelectorAll("#kanjiGrid .kanji-cell").forEach((b) => {
+      const sel = b === cell;
+      b.style.borderColor = sel ? "var(--primary)" : "";
+      b.style.background = sel ? "var(--primary-soft)" : "";
+    });
+    const found = kanjiFiltered.find((k) => k.c === selectedKanjiChar);
+    if (found) renderKanjiDetail(found);
   });
   document.getElementById("tab-kanji")?.addEventListener("click", (e) => {
+    const strokeBtn = e.target.closest("#kanjiStrokeBtn");
+    if (strokeBtn) {
+      const k = (kanjiData || []).find((x) => x.c === strokeBtn.dataset.kstroke);
+      if (k) openKanjiStrokeModal(k);
+      return;
+    }
     const btn = e.target.closest("#kanjiMasterToggleBtn");
     if (!btn) return;
     const ch = btn.dataset.kchar;
@@ -1051,7 +1123,7 @@
     if (idx >= 0) state.masteredKanji.splice(idx, 1);
     else state.masteredKanji.push(ch);
     saveState();
-    refreshKanji();
+    refreshKanji(false);
   });
 
   // ---- TAB 6: TOPIC BOOKS ----

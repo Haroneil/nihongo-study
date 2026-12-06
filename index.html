@@ -1236,11 +1236,14 @@
     <section class="tab-panel" id="tab-kanji">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">漢字音訓讀與筆畫</h2>
-          <p class="panel-desc">293 個 N5–N1 常用漢字：廣東話釋義、音讀、訓讀、筆畫數與部首，點擊可朗讀。五十音另有筆順動畫（五十音圖 → ✍ 筆順動畫）。</p>
+          <h2 class="panel-title">漢字音訓讀、例詞與筆順動畫</h2>
+          <p class="panel-desc">2,214 個 N5–N1 完整漢字：廣東話釋義、音讀、訓讀、部首、常用例詞及逐畫筆順動畫，點擊即可朗讀。</p>
         </div>
       </div>
-      <div class="search-row"><input class="input-box" id="kanjiSearch" type="search" placeholder="搜尋漢字、意思或讀音..." /></div>
+      <div class="search-row">
+        <input class="input-box" id="kanjiSearch" type="search" placeholder="搜尋漢字、廣東話意思、部首或音訓讀（片假名／平假名）..." />
+        <span class="count-text" id="kanjiCount"></span>
+      </div>
       <div class="cat-pills" id="kanjiLevels">
         <button class="cat-pill active" data-klevel="ALL">全部等級</button>
         <button class="cat-pill" data-klevel="N5">N5</button>
@@ -1250,6 +1253,9 @@
         <button class="cat-pill" data-klevel="N1">N1</button>
       </div>
       <div class="kanji-grid" id="kanjiGrid"></div>
+      <div style="text-align:center; margin-top:16px;">
+        <button type="button" class="btn" id="kanjiMoreBtn" style="display:none;">顯示更多漢字</button>
+      </div>
     </section>
 
     <!-- TAB: TOPIC BOOKS -->
