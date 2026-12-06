@@ -318,6 +318,41 @@
 
   let vocabFiltered = [];
   let vocabShown = VOCAB_PAGE;
+  // Sorting: default is random, reshuffled on every visit (not persisted).
+  let vocabSort = "random";
+  let vocabSeed = Math.random();
+
+  function kanaKey(s) {
+    // katakana -> hiragana, drop long-vowel mark and spaces so sorting follows the gojuon table
+    return (s || "")
+      .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+      .replace(/[\u30fc\s・～〜]/g, "");
+  }
+  function seededRank(id) {
+    let h = 2166136261 ^ Math.floor(vocabSeed * 4294967295);
+    const s = String(id);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967295;
+  }
+  function sortVocab(list) {
+    const lvIdx = (v) => LEVELS.indexOf(v.level);
+    const byKana = (a, b) =>
+      kanaKey(a.kana || a.jp).localeCompare(kanaKey(b.kana || b.jp), "ja") ||
+      String(a.jp).localeCompare(String(b.jp), "ja");
+    const byRand = (a, b) => seededRank(a.id) - seededRank(b.id);
+    const arr = list.slice();
+    if (vocabSort === "gojuon") arr.sort(byKana);
+    else if (vocabSort === "gojuon-desc") arr.sort((a, b) => byKana(b, a));
+    else if (vocabSort === "level-gojuon") arr.sort((a, b) => lvIdx(a) - lvIdx(b) || byKana(a, b));
+    else if (vocabSort === "level-random") arr.sort((a, b) => lvIdx(a) - lvIdx(b) || byRand(a, b));
+    else if (vocabSort === "level-random-desc") arr.sort((a, b) => lvIdx(b) - lvIdx(a) || byRand(a, b));
+    else if (vocabSort === "original") return arr;
+    else arr.sort(byRand);
+    return arr;
+  }
   let catsLoaded = false;
 
   async function initVocabCategories() {
@@ -381,6 +416,7 @@
       );
     });
 
+    vocabFiltered = sortVocab(vocabFiltered);
     renderVocabSlice(grid, countEl, moreBtn);
   }
 
@@ -456,6 +492,20 @@
     if (!btn) return;
     vocabLevel = btn.dataset.level;
     document.querySelectorAll("#vocabLevels [data-level]").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshVocab(true);
+  });
+  document.getElementById("vocabSortSelect")?.addEventListener("change", (e) => {
+    vocabSort = e.target.value;
+    vocabSeed = Math.random();
+    refreshVocab(true);
+  });
+  document.getElementById("vocabShuffleBtn")?.addEventListener("click", () => {
+    vocabSeed = Math.random();
+    const sel = document.getElementById("vocabSortSelect");
+    if (!/random/.test(vocabSort)) {
+      vocabSort = "random";
+      if (sel) sel.value = "random";
+    }
     refreshVocab(true);
   });
   document.getElementById("vocabCatSelect")?.addEventListener("change", (e) => {

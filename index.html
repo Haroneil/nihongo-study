@@ -1157,6 +1157,16 @@
 
       <div class="search-row filter-row">
         <select class="input-box" id="vocabCatSelect" aria-label="主題分類"><option value="all">全部主題</option></select>
+        <select class="input-box" id="vocabSortSelect" aria-label="排列方式">
+          <option value="random">🔀 隨機排列（每次不同）</option>
+          <option value="level-random">📊 按級數 N5→N1（組內隨機）</option>
+          <option value="level-random-desc">📊 按級數 N1→N5（組內隨機）</option>
+          <option value="gojuon">あ 五十音順（あ→ん）</option>
+          <option value="gojuon-desc">ん 五十音逆序（ん→あ）</option>
+          <option value="level-gojuon">📊 按級數＋五十音</option>
+          <option value="original">📖 原本教材順序</option>
+        </select>
+        <button type="button" class="icon-btn" id="vocabShuffleBtn">🔀 重新洗牌</button>
         <span class="count-text" id="vocabCount"></span>
       </div>
 
