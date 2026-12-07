@@ -998,7 +998,7 @@
     }
 
     /* ===== Extension styles ===== */
-    ruby rt { font-size: 0.55em; color: var(--text-muted); font-weight: 500; }
+    ruby rt { font-size: 0.62em; color: var(--text-muted); font-weight: 500; }
     .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .filter-row .input-box { width: auto; min-width: 180px; flex: 0 1 260px; }
     .count-text { font-size: 12px; color: var(--text-muted); font-weight: 600; }
@@ -1038,7 +1038,8 @@
     .kanji-cell .k { font-family: var(--font-jp); font-size: 30px; line-height: 1.1; display: block; }
     .kanji-cell .m { font-size: 11px; color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .kanji-cell .s { position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--success); font-weight: 700; }
-    .book-group h3 { margin: 18px 0 8px; font-size: 15px; }
+    .book-group-toggle { display: block; width: 100%; text-align: left; margin: 18px 0 8px; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .book-group.collapsed .book-links { display: none; }
     .book-links { display: flex; flex-wrap: wrap; gap: 8px; }
     .book-link { text-decoration: none; color: var(--text); border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
     .book-link small { color: var(--text-muted); font-weight: 500; margin-left: 4px; }
@@ -1048,8 +1049,10 @@
     #bookReader[hidden] { display: none; }
     #bookReader .br-topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
     #bookReader .br-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0; }
+    #bookReader #brLesson { max-width: 680px; scroll-margin-top: 72px; }
+    #bookReader #brLesson p { line-height: 1.8; }
     #bookReader h2.br-lesson-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0 0 4px; }
-    #bookReader h3 { font-size: 16px; font-weight: 700; margin: 16px 0 8px; }
+    #bookReader h3 { font-size: 17px; font-weight: 700; margin: 20px 0 10px; border-left: 3px solid var(--primary); padding-left: 8px; }
     #bookReader p { margin: 0 0 12px; }
     #bookReader section { border-top: 1px solid var(--border); padding: 12px 0; }
     #bookReader small { display: block; font-size: 13px; color: var(--text-muted); }
@@ -1069,11 +1072,19 @@
     #bookReader .br-lesson-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
     #bookReader .br-lesson-btn .br-read { color: var(--success); font-weight: 700; white-space: nowrap; }
     #bookReader .br-lesson-btn.active .br-read { color: var(--primary); }
-    #bookReader.hide-readings rt, #bookReader.hide-readings .kana { display: none; }
+    #bookReader.hide-readings rt { display: none; }
+    /* The kana line repeats the reading already shown as ruby: hide it by default,
+       show it only when furigana is switched off (then it is the only reading). */
+    #bookReader .kana-redundant { display: none; }
+    #bookReader.hide-readings .kana-redundant { display: block; }
     #bookReader .br-status { font-size: 14px; color: var(--text-muted); }
     #bookReader .br-status:empty { display: none; }
     #bookReader .br-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
     #bookReader .br-lesson-list { margin-bottom: 8px; }
+    #bookReader .br-lesson-btn .br-lesson-label { flex: 1; min-width: 0; }
+    #bookReader .br-lesson-btn .br-lesson-sub { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #bookReader .br-pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+    #bookReader .br-pager .btn { min-height: 34px; padding: 4px 14px; font-size: 13px; }
     .quiz-type { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
     .quiz-explain { margin-top: 10px; font-size: 13px; color: var(--text-muted); text-align: center; min-height: 0; }
     .stroke-stage { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); width: 240px; height: 240px; margin: 0 auto; }

@@ -90,8 +90,12 @@ section{border-top:1px solid var(--border);padding:12px 0}
 /* 例句卡：對齊主程式 .card */
 figure{margin:12px 0;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
 .jp{font-family:var(--font-jp);font-size:20px;font-weight:700;line-height:1.6}
-.hide-readings rt,.hide-readings .kana{display:none}
-ruby rt{font-size:.55em;color:var(--text-muted);font-weight:500}
+.hide-readings rt{display:none}
+/* The kana line repeats the reading already shown as ruby: hide it by default,
+   show it only when furigana is switched off (then it is the only reading). */
+.kana-redundant{display:none}
+.hide-readings .kana-redundant{display:block}
+ruby rt{font-size:.62em;color:var(--text-muted);font-weight:500}
 small{display:block;font-size:13px;color:var(--text-muted)}
 p{margin:0 0 12px}
 .feedback{font-weight:700;font-size:14px}

@@ -1189,6 +1189,21 @@
   let booksCatalog = null;
   let booksQuery = "";
   let booksLevelFilter = ""; // "" = 全部, otherwise one of N5..N1
+  // Collapsed topic groups in the books overview, persisted in localStorage.
+  // null = no saved state yet: default is only the first group open.
+  let collapsedBookGroups = null;
+  try {
+    const savedGroups = JSON.parse(localStorage.getItem("booksCollapsedGroups") || "null");
+    if (Array.isArray(savedGroups)) collapsedBookGroups = new Set(savedGroups.filter((g) => typeof g === "string"));
+  } catch (e) {}
+
+  // Effective collapsed set for this render: searching/filtering expands everything
+  // so results stay visible; otherwise use the saved state, or the default.
+  function effectiveCollapsedBookGroups(groups, searching) {
+    if (searching) return new Set();
+    if (collapsedBookGroups) return new Set(collapsedBookGroups);
+    return new Set(groups.slice(1));
+  }
 
   const LEVEL_ORDER = ["N5", "N4", "N3", "N2", "N1"];
 
@@ -1265,15 +1280,18 @@
         <div class="segmented" id="booksLevelFilter" role="group" aria-label="程度篩選">${levelBtns}</div>
       </div>
       <div class="search-row" style="margin-bottom:8px;">
-        <input class="input-box" id="booksSearchInput" type="search" value="${esc(booksQuery)}" placeholder="搜尋教材冊名稱或分類（共 ${(booksCatalog || []).length} 冊）..." />
+        <input class="input-box" id="booksSearchInput" type="search" value="${esc(booksQuery)}" placeholder="搜尋教材冊名稱或分類（共 ${list.length} 冊）..." />
       </div>`;
 
+    const searching = Boolean(q || booksLevelFilter);
+    const collapsedGroups = effectiveCollapsedBookGroups(groups, searching);
     const groupsHtml = groups.length
       ? groups
-          .map(
-            (g) => `
-          <div class="book-group">
-            <h3>📚 ${esc(g)} <span class="count-text">（${byGroup.get(g).length} 冊）</span></h3>
+          .map((g) => {
+            const isCollapsed = collapsedGroups.has(g);
+            return `
+          <div class="book-group${isCollapsed ? " collapsed" : ""}">
+            <button type="button" class="book-group-toggle" data-group="${esc(g)}" aria-expanded="${isCollapsed ? "false" : "true"}">${isCollapsed ? "▸" : "▾"} 📚 ${esc(g)} <span class="count-text">（${byGroup.get(g).length} 冊）</span></button>
             <div class="book-links">
               ${byGroup
                 .get(g)
@@ -1284,16 +1302,36 @@
                     readIds.length > 0
                       ? `<small>✓ 已讀 ${readIds.length}/${esc(b.count)} 項</small>`
                       : `<small>${esc(b.count)} 項</small>`;
-                  return `<a class="book-link" href="#topic=${encodeURIComponent(b.id)}" data-book-id="${esc(b.id)}">${esc(b.title)}<span class="level-badge">${esc(b.levels || "全年級")}</span>${readMark}</a>`;
+                  // The badge only discriminates when the book does NOT span all
+                  // levels; N5–N1 / 全年級 books show no badge.
+                  const badge =
+                    bookLevels(b).length < LEVEL_ORDER.length
+                      ? `<span class="level-badge">${esc(b.levels || "全年級")}</span>`
+                      : "";
+                  return `<a class="book-link" href="#topic=${encodeURIComponent(b.id)}" data-book-id="${esc(b.id)}">${esc(b.title)}${badge}${readMark}</a>`;
                 })
                 .join("")}
             </div>
-          </div>`
-          )
+          </div>`;
+          })
           .join("")
       : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
 
     container.innerHTML = searchBar + groupsHtml;
+    container.querySelectorAll(".book-group-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.group;
+        const base = collapsedBookGroups ?? new Set(groups.slice(1));
+        const next = new Set(base);
+        if (next.has(g)) next.delete(g);
+        else next.add(g);
+        collapsedBookGroups = next;
+        try {
+          localStorage.setItem("booksCollapsedGroups", JSON.stringify([...next]));
+        } catch (e) {}
+        renderBooksCatalog(container);
+      });
+    });
     container.querySelectorAll("#booksLevelFilter .seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         booksLevelFilter = btn.dataset.level || "";
@@ -1336,6 +1374,49 @@
   let bookReaderExamples = [];
   let bookReaderQuestions = [];
   let bookReaderOpen = false;
+  // Lesson-list pagination: 50 buttons per page (big books render one page at a time).
+  let bookReaderPage = 0;
+  // When true, renderBookLessonList jumps to the page holding the current lesson
+  // (set when a lesson is opened; pager clicks and typing leave the page alone).
+  let bookReaderSnapPage = false;
+  const BOOK_READER_PAGE_SIZE = 50;
+
+  // True when the Japanese text carries [reading] ruby annotations.
+  function bookReaderHasRuby(input) {
+    return /[^\s\[]\[[^\]]+\]/.test(String(input == null ? "" : input));
+  }
+
+  // Short preview shown under a lesson-list button, derived from existing data.
+  // pitch: "箸1型·筷子 / 橋2型·橋樑 / 端0型·邊緣、末端" from section titles + notes.
+  // grammar-reference: first 用法 note. polysemy: first example's Chinese meaning.
+  function bookReaderLessonSubtitle(lesson) {
+    const topicId = bookReaderTopic && bookReaderTopic.id;
+    const sections = (lesson && lesson.sections) || [];
+    if (topicId === "pitch") {
+      const parts = [];
+      sections.forEach((s) => {
+        const m = /^([^・]+)・(.+)$/.exec(s.title || "");
+        if (!m) return;
+        const typeNote = (s.notes || []).find((n) => /東京式音調/.test(n));
+        const typeM = typeNote ? /(\d+)\s*型/.exec(typeNote) : null;
+        parts.push(`${m[1]}${typeM ? typeM[1] : "?"}型·${m[2]}`);
+      });
+      return parts.join(" / ");
+    }
+    if (topicId === "grammar-reference") {
+      const usage = sections.find((s) => s.title === "用法" && (s.notes || []).length);
+      const first = usage || sections.find((s) => (s.notes || []).length);
+      return first ? first.notes[0] : "";
+    }
+    if (topicId === "polysemy") {
+      for (const s of sections) {
+        const ex = (s.examples || [])[0];
+        if (ex && ex.zh) return ex.zh;
+      }
+      return "";
+    }
+    return "";
+  }
 
   // Same ruby-to-spoken conversion as the standalone reader: 課文[かぶん] -> かぶん
   function bookReaderSpoken(input) {
@@ -1447,6 +1528,7 @@
         <input class="input-box" id="brSearchInput" type="search" value="${esc(bookReaderQuery)}" placeholder="搜尋本冊課堂…" />
         <select class="input-box" id="brSpeedSelect" aria-label="朗讀速度">${speedOptions}</select>
         <label class="check-line"><input type="checkbox" id="brReadingsToggle" checked /> 顯示假名</label>
+        <button type="button" class="btn" id="brJumpBtn">↓ 跳至課文</button>
       </div>
       <div class="br-lesson-list" id="brLessonList"></div>
       <div id="brLesson"></div>
@@ -1474,16 +1556,42 @@
         ? state.readLessons[bookReaderTopic.id]
         : []
     );
-    const frag = document.createDocumentFragment();
+    // Filter first (search matches title + subtitle), then paginate the result.
+    const filtered = [];
     bookReaderLessons.forEach((lesson, i) => {
       const title = (lesson.level ? "#" + lesson.level + " · " : "") + lesson.title;
-      if (q && !title.normalize("NFKC").toLowerCase().includes(q)) return;
+      const sub = bookReaderLessonSubtitle(lesson);
+      const hay = (title + " " + sub).normalize("NFKC").toLowerCase();
+      if (q && !hay.includes(q)) return;
+      filtered.push({ lesson, i, title, sub });
+    });
+    const pages = Math.max(1, Math.ceil(filtered.length / BOOK_READER_PAGE_SIZE));
+    if (bookReaderSnapPage && bookReaderIndex >= 0) {
+      const pos = filtered.findIndex((f) => f.i === bookReaderIndex);
+      if (pos >= 0) bookReaderPage = Math.floor(pos / BOOK_READER_PAGE_SIZE);
+      bookReaderSnapPage = false;
+    }
+    if (bookReaderPage >= pages) bookReaderPage = pages - 1;
+    if (bookReaderPage < 0) bookReaderPage = 0;
+    const start = bookReaderPage * BOOK_READER_PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + BOOK_READER_PAGE_SIZE);
+    const frag = document.createDocumentFragment();
+    pageItems.forEach(({ lesson, i, title, sub }) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "br-lesson-btn" + (i === bookReaderIndex ? " active" : "");
       btn.dataset.lessonIdx = String(i);
       const label = document.createElement("span");
-      label.textContent = title;
+      label.className = "br-lesson-label";
+      const titleEl = document.createElement("span");
+      titleEl.textContent = title;
+      label.appendChild(titleEl);
+      if (sub) {
+        const subEl = document.createElement("span");
+        subEl.className = "br-lesson-sub";
+        subEl.textContent = sub;
+        label.appendChild(subEl);
+      }
       btn.appendChild(label);
       if (readSet.has(lesson.id)) {
         const mark = document.createElement("span");
@@ -1494,6 +1602,40 @@
       frag.appendChild(btn);
     });
     listEl.replaceChildren(frag);
+    // Count + pager: shown when searching or when the list spans several pages.
+    if (q || pages > 1) {
+      const pager = document.createElement("div");
+      pager.className = "br-pager";
+      const count = document.createElement("span");
+      count.className = "count-text";
+      count.textContent =
+        `共 ${filtered.length} 項` + (pages > 1 ? ` · 第 ${bookReaderPage + 1} / ${pages} 頁` : "");
+      pager.appendChild(count);
+      if (pages > 1) {
+        const prev = document.createElement("button");
+        prev.type = "button";
+        prev.className = "btn br-page-btn";
+        prev.textContent = "← 上一頁";
+        prev.dataset.page = String(bookReaderPage - 1);
+        prev.disabled = bookReaderPage <= 0;
+        pager.appendChild(prev);
+        const next = document.createElement("button");
+        next.type = "button";
+        next.className = "btn br-page-btn";
+        next.textContent = "下一頁 →";
+        next.dataset.page = String(bookReaderPage + 1);
+        next.disabled = bookReaderPage >= pages - 1;
+        pager.appendChild(next);
+      }
+      listEl.appendChild(pager);
+    }
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "card";
+      empty.style.cssText = "color:var(--text-muted); text-align:center;";
+      empty.textContent = "找不到相符的課堂。";
+      listEl.appendChild(empty);
+    }
   }
 
   function renderBookLessonHTML(lesson) {
@@ -1502,7 +1644,11 @@
     const installed = bookReaderInstalled || [];
     let html = `<h2 class="br-lesson-title">${esc(lesson.title)}</h2>`;
     if (lesson.level) html += `<small>#${esc(lesson.level)}</small>`;
-    (lesson.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
+    if ((lesson.notes || []).length) {
+      html += `<section class="br-notes"><h3>要點</h3>`;
+      (lesson.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
+      html += `</section>`;
+    }
     (lesson.sections || []).forEach((block) => {
       html += `<section><h3>${esc(block.title)}</h3>`;
       (block.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
@@ -1513,7 +1659,14 @@
         html += `<figure>`;
         if (row.label) html += `<small>${esc(row.label)}</small>`;
         html += `<div class="jp" lang="ja">${renderRuby(row.jp)}</div>`;
-        if (row.reading && row.reading !== row.jp) html += `<small class="kana">${esc(row.reading)}</small>`;
+        if (row.reading && row.reading !== row.jp) {
+          // When the Japanese already shows the reading as ruby, the separate
+          // kana line just repeats it: hide it by default (CSS class below) and
+          // only show it when furigana is switched off. When the Japanese has no
+          // ruby, the kana line is the only reading, so it stays visible.
+          const kanaCls = bookReaderHasRuby(row.jp) ? "kana kana-redundant" : "kana";
+          html += `<small class="${kanaCls}">${esc(row.reading)}</small>`;
+        }
         if (row.zh) html += `<p>${esc(row.zh)}</p>`;
         if (row.note) html += `<small>${esc(row.note)}</small>`;
         html += `<button type="button" class="btn btn-primary br-listen-btn" data-ex-idx="${exIdx}">${row.audio ? "聽音調示範" : "朗讀"}</button>`;
@@ -1590,10 +1743,20 @@
     if (prevBtn) prevBtn.disabled = idx <= 0;
     if (nextBtn) nextBtn.disabled = idx >= bookReaderLessons.length - 1;
     if (lesson.id) markBookLessonRead(bookReaderTopic.id, lesson.id);
+    // Keep the list on the page that contains the current lesson.
+    bookReaderSnapPage = true;
     renderBookLessonList();
     updateBookReadCount();
     updateBookHash();
-    if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (scrollTop) {
+      // Land on the lesson itself, not the top of the (possibly very long) list.
+      const lessonEl2 = document.getElementById("brLesson");
+      if (lessonEl2 && typeof lessonEl2.scrollIntoView === "function") {
+        lessonEl2.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
   }
 
   async function openBookInApp(topicId, lessonId) {
@@ -1629,6 +1792,7 @@
     bookReaderLessons = lessons;
     bookReaderIndex = -1;
     bookReaderQuery = "";
+    bookReaderPage = 0;
     if (currentActiveTab !== "books") switchToTab("books", false);
     const listEl = document.getElementById("booksList");
     const readerEl = document.getElementById("bookReader");
@@ -1685,6 +1849,19 @@
       if (bookReaderIndex < bookReaderLessons.length - 1) showBookLesson(bookReaderIndex + 1, true);
       return;
     }
+    if (e.target.closest("#brJumpBtn")) {
+      const lessonEl2 = document.getElementById("brLesson");
+      if (lessonEl2 && typeof lessonEl2.scrollIntoView === "function") {
+        lessonEl2.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return;
+    }
+    const pageBtn = e.target.closest(".br-page-btn");
+    if (pageBtn && !pageBtn.disabled) {
+      bookReaderPage = Number(pageBtn.dataset.page) || 0;
+      renderBookLessonList();
+      return;
+    }
     const lessonBtn = e.target.closest(".br-lesson-btn");
     if (lessonBtn) {
       showBookLesson(Number(lessonBtn.dataset.lessonIdx), true);
@@ -1712,6 +1889,7 @@
   document.getElementById("bookReader")?.addEventListener("input", (e) => {
     if (e.target && e.target.id === "brSearchInput") {
       bookReaderQuery = e.target.value;
+      bookReaderPage = 0;
       renderBookLessonList();
     }
   });

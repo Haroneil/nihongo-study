@@ -1,4 +1,5 @@
 const byId=id=>document.getElementById(id);
+const HAS_RUBY=/[^\s\[]\[[^\]]+\]/;
 const make=(tag, text, cls)=>{const el=document.createElement(tag);if(text)el.textContent=text;if(cls)el.className=cls;return el;};
 const setStatus=text=>{byId('status').textContent=text;};
 const base='./';
@@ -41,7 +42,10 @@ function render(lesson) {
     for(const row of block.examples) {
       const fig=make('figure');const jp=make('div','','jp');jp.lang='ja';const speech=annotated(jp,row.jp);
       if(row.label)fig.append(make('small',row.label));fig.append(jp);
-      if(row.reading&&row.reading!==row.jp)fig.append(make('small',row.reading,'kana'));
+      // When the Japanese already shows the reading as ruby, the separate kana
+      // line just repeats it: hide it by default (CSS) and only show it when
+      // furigana is switched off. When there is no ruby it stays visible.
+      if(row.reading&&row.reading!==row.jp)fig.append(make('small',row.reading,HAS_RUBY.test(row.jp)?'kana kana-redundant':'kana'));
       if(row.zh)fig.append(make('p',row.zh));if(row.note)fig.append(make('small',row.note));
       const listen=make('button',row.audio?'聽音調示範':'朗讀','listen-btn');
       listen.onclick=()=>{
