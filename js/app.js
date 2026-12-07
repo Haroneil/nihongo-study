@@ -1178,6 +1178,30 @@
   // ---- TAB 6: TOPIC BOOKS ----
   let booksCatalog = null;
   let booksQuery = "";
+  let booksLevelFilter = ""; // "" = 全部, otherwise one of N5..N1
+
+  const LEVEL_ORDER = ["N5", "N4", "N3", "N2", "N1"];
+
+  // catalog `levels` is a display string: "N5", "N5–N3", "N5–N1", or "全年級"
+  // (the book has no level data — kana tables, pitch, reference guides).
+  // Returns the levels the book covers; 全年級 covers every level.
+  function bookLevels(b) {
+    const s = (b && b.levels) || "";
+    if (!s || s === "全年級") return LEVEL_ORDER.slice();
+    if (LEVEL_ORDER.includes(s)) return [s];
+    const parts = s.split("–");
+    if (parts.length === 2) {
+      const a = LEVEL_ORDER.indexOf(parts[0]);
+      const c = LEVEL_ORDER.indexOf(parts[1]);
+      if (a >= 0 && c >= a) return LEVEL_ORDER.slice(a, c + 1);
+    }
+    return LEVEL_ORDER.slice();
+  }
+
+  // Sort key: start of the book's level range (N5 first). 全年級 sorts first.
+  function bookLevelStart(b) {
+    return LEVEL_ORDER.indexOf(bookLevels(b)[0]);
+  }
 
   async function refreshBooks() {
     const container = document.getElementById("booksList");
@@ -1198,7 +1222,9 @@
   function renderBooksCatalog(container) {
     const q = booksQuery.trim().toLowerCase();
     const list = (booksCatalog || []).filter(
-      (b) => !q || b.title.toLowerCase().includes(q) || (b.group && b.group.toLowerCase().includes(q))
+      (b) =>
+        (!q || b.title.toLowerCase().includes(q) || (b.group && b.group.toLowerCase().includes(q))) &&
+        (!booksLevelFilter || bookLevels(b).includes(booksLevelFilter))
     );
     const groups = [];
     const byGroup = new Map();
@@ -1210,8 +1236,22 @@
       }
       byGroup.get(g).push(b);
     });
+    // Within each group, sort by level-range start (N5 first); stable sort
+    // keeps catalog order for books with the same start level.
+    byGroup.forEach((arr) => arr.sort((x, y) => bookLevelStart(x) - bookLevelStart(y)));
 
+    const levelBtns = ["", ...LEVEL_ORDER]
+      .map(
+        (lv) =>
+          `<button type="button" class="seg-btn${booksLevelFilter === lv ? " active" : ""}" data-level="${lv}">${
+            lv === "" ? "全部" : lv
+          }</button>`
+      )
+      .join("");
     const searchBar = `
+      <div class="search-row" style="margin-bottom:8px;">
+        <div class="segmented" id="booksLevelFilter" role="group" aria-label="程度篩選">${levelBtns}</div>
+      </div>
       <div class="search-row" style="margin-bottom:8px;">
         <input class="input-box" id="booksSearchInput" type="search" value="${esc(booksQuery)}" placeholder="搜尋教材冊名稱或分類（共 ${(booksCatalog || []).length} 冊）..." />
       </div>`;
@@ -1232,7 +1272,7 @@
                     readIds.length > 0
                       ? `<small>✓ 已讀 ${readIds.length}/${esc(b.count)} 項</small>`
                       : `<small>${esc(b.count)} 項</small>`;
-                  return `<a class="book-link" href="#topic=${encodeURIComponent(b.id)}" data-book-id="${esc(b.id)}">${esc(b.title)}${readMark}</a>`;
+                  return `<a class="book-link" href="#topic=${encodeURIComponent(b.id)}" data-book-id="${esc(b.id)}">${esc(b.title)}<span class="level-badge">${esc(b.levels || "全年級")}</span>${readMark}</a>`;
                 })
                 .join("")}
             </div>
@@ -1242,6 +1282,12 @@
       : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
 
     container.innerHTML = searchBar + groupsHtml;
+    container.querySelectorAll("#booksLevelFilter .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        booksLevelFilter = btn.dataset.level || "";
+        renderBooksCatalog(container);
+      });
+    });
     container.querySelectorAll("[data-book-id]").forEach((a) => {
       a.addEventListener("click", (e) => {
         e.preventDefault();
