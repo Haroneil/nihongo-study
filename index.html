@@ -1039,6 +1039,37 @@
     .book-links { display: flex; flex-wrap: wrap; gap: 8px; }
     .book-link { text-decoration: none; color: var(--text); border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
     .book-link small { color: var(--text-muted); font-weight: 500; margin-left: 4px; }
+
+    /* In-app topic reader (merged from topics/reader.html) — light theme only, same tokens as the main app */
+    #bookReader[hidden] { display: none; }
+    #bookReader .br-topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    #bookReader .br-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0; }
+    #bookReader h2.br-lesson-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0 0 4px; }
+    #bookReader h3 { font-size: 16px; font-weight: 700; margin: 16px 0 8px; }
+    #bookReader p { margin: 0 0 12px; }
+    #bookReader section { border-top: 1px solid var(--border); padding: 12px 0; }
+    #bookReader small { display: block; font-size: 13px; color: var(--text-muted); }
+    #bookReader a { color: var(--accent); text-underline-offset: .25em; }
+    #bookReader .br-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+    #bookReader .br-controls .input-box { flex: 1 1 180px; min-width: 160px; }
+    #bookReader .br-controls select.input-box { flex: 0 1 auto; }
+    #bookReader figure { margin: 12px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+    #bookReader figure small { display: block; font-size: 13px; color: var(--text-muted); }
+    #bookReader figure p { margin: 8px 0; }
+    #bookReader .jp { font-family: var(--font-jp); font-size: 20px; font-weight: 700; line-height: 1.6; }
+    #bookReader .feedback { font-weight: 700; font-size: 14px; }
+    #bookReader .feedback.correct { color: var(--success); }
+    #bookReader .feedback.wrong { color: var(--primary); }
+    #bookReader .br-lesson-btn { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; margin: 0 0 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    #bookReader .br-lesson-btn:hover { background: var(--surface-soft); }
+    #bookReader .br-lesson-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    #bookReader .br-lesson-btn .br-read { color: var(--success); font-weight: 700; white-space: nowrap; }
+    #bookReader .br-lesson-btn.active .br-read { color: var(--primary); }
+    #bookReader.hide-readings rt, #bookReader.hide-readings .kana { display: none; }
+    #bookReader .br-status { font-size: 14px; color: var(--text-muted); }
+    #bookReader .br-status:empty { display: none; }
+    #bookReader .br-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+    #bookReader .br-lesson-list { margin-bottom: 8px; }
     .quiz-type { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
     .quiz-explain { margin-top: 10px; font-size: 13px; color: var(--text-muted); text-align: center; min-height: 0; }
     .stroke-stage { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); width: 240px; height: 240px; margin: 0 auto; }
@@ -1707,11 +1738,12 @@
     <section class="tab-panel" id="tab-books">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">離線教材冊（107 冊）</h2>
-          <p class="panel-desc">文法、生活會話、詞語比較、閱讀聆聽等延伸教材。開啟過的冊會自動快取，或到「進度與離線設定」一次過下載。</p>
+          <h2 class="panel-title" id="booksPanelTitle">離線教材冊</h2>
+          <p class="panel-desc">文法、生活會話、詞語比較、閱讀聆聽等延伸教材。撳入去直接喺主程式入面睇，睇過嘅課堂會有 ✓ 標記。開啟過的冊會自動快取，或到「進度與離線設定」一次過下載。</p>
         </div>
       </div>
       <div id="booksList"><div class="card" style="color:var(--text-muted);">讀取中…</div></div>
+      <div id="bookReader" hidden></div>
     </section>
 
     <!-- TAB 4: FLASHCARDS -->

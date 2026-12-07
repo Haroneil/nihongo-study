@@ -13,6 +13,13 @@
     const base = _origNormalize(parsed);
     const p = parsed && typeof parsed === "object" ? parsed : {};
     base.masteredKanji = Array.isArray(p.masteredKanji) ? p.masteredKanji : [];
+    // Per-lesson read marks for the in-app topic reader: { topicId: [lessonId, ...] }
+    base.readLessons = {};
+    if (p.readLessons && typeof p.readLessons === "object" && !Array.isArray(p.readLessons)) {
+      for (const [k, v] of Object.entries(p.readLessons)) {
+        if (Array.isArray(v)) base.readLessons[k] = v.filter((x) => typeof x === "string");
+      }
+    }
     return base;
   };
   try {
@@ -1183,6 +1190,8 @@
       return;
     }
 
+    const titleEl = document.getElementById("booksPanelTitle");
+    if (titleEl) titleEl.textContent = `離線教材冊（${booksCatalog.length} 冊）`;
     renderBooksCatalog(container);
   }
 
@@ -1216,10 +1225,15 @@
             <div class="book-links">
               ${byGroup
                 .get(g)
-                .map(
-                  (b) =>
-                    `<a class="book-link" href="topics/reader.html?topic=${encodeURIComponent(b.id)}">${esc(b.title)}<small>${esc(b.count)} 項</small></a>`
-                )
+                .map((b) => {
+                  const readIds =
+                    state.readLessons && Array.isArray(state.readLessons[b.id]) ? state.readLessons[b.id] : [];
+                  const readMark =
+                    readIds.length > 0
+                      ? `<small>✓ 已讀 ${readIds.length}/${esc(b.count)} 項</small>`
+                      : `<small>${esc(b.count)} 項</small>`;
+                  return `<a class="book-link" href="#topic=${encodeURIComponent(b.id)}" data-book-id="${esc(b.id)}">${esc(b.title)}${readMark}</a>`;
+                })
                 .join("")}
             </div>
           </div>`
@@ -1228,6 +1242,12 @@
       : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
 
     container.innerHTML = searchBar + groupsHtml;
+    container.querySelectorAll("[data-book-id]").forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        openBookInApp(a.dataset.bookId, null);
+      });
+    });
     const inp = document.getElementById("booksSearchInput");
     if (inp) {
       inp.addEventListener("input", (e) => {
@@ -1242,6 +1262,411 @@
       });
     }
   }
+
+  // ---- In-app topic reader (merged from topics/reader.js) ----
+  // Lessons render inside the main app (same page, same header/nav) instead of
+  // navigating to topics/reader.html. The standalone reader stays untouched as
+  // a fallback/shareable view. Topic JSONs are fetched via fetchJSON (cached by
+  // the service worker as packs), so the reader works offline. The catalog is
+  // read dynamically, so new books appear automatically.
+  let bookReaderTopic = null;
+  let bookReaderLessons = [];
+  let bookReaderIndex = -1;
+  let bookReaderQuery = "";
+  let bookReaderInstalled = null;
+  let bookReaderAudio = null;
+  let bookReaderExamples = [];
+  let bookReaderQuestions = [];
+  let bookReaderOpen = false;
+
+  // Same ruby-to-spoken conversion as the standalone reader: 課文[かぶん] -> かぶん
+  function bookReaderSpoken(input) {
+    return String(input == null ? "" : input).replace(RUBY_RE, "$2");
+  }
+
+  function bookReaderSpeak(text) {
+    const clean = String(text == null ? "" : text).trim();
+    if (!clean) return;
+    if (typeof speakJP === "function") {
+      speakJP(clean);
+      return;
+    }
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = "ja-JP";
+        u.rate = Number(state.speechRate) || 0.9;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+  }
+
+  function stopBookReaderAudio() {
+    if (bookReaderAudio) {
+      try { bookReaderAudio.pause(); } catch (e) {}
+      bookReaderAudio = null;
+    }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    // Best-effort stop of the offline OpenJTalk engine (fire-and-forget, as in the standalone reader).
+    import("./speech/offline-player.js")
+      .then((m) => { if (m && typeof m.stopJapanese === "function") m.stopJapanese(); })
+      .catch(() => {});
+  }
+
+  // Pitch mp3 paths are stored relative to topics/ (e.g. ../speech/pitch/hashi-0.mp3);
+  // resolve them against ./topics/ so they work from the main app at the site root.
+  function bookReaderAudioUrl(audio) {
+    try {
+      return new URL(audio, new URL("./topics/", window.location.href)).href;
+    } catch (e) {
+      return audio;
+    }
+  }
+
+  async function ensureBookInstalled() {
+    if (bookReaderInstalled !== null) return bookReaderInstalled;
+    try {
+      const info = await fetchJSON("./topics/installed.json");
+      bookReaderInstalled = Array.isArray(info.topics) ? info.topics : [];
+    } catch (e) {
+      bookReaderInstalled = [];
+    }
+    return bookReaderInstalled;
+  }
+
+  function parseBookHash() {
+    const raw = (location.hash || "").replace(/^#/, "");
+    const params = new URLSearchParams(raw);
+    return { topic: params.get("topic"), lesson: params.get("lesson") };
+  }
+
+  function updateBookHash() {
+    if (!bookReaderTopic) return;
+    const lesson = bookReaderLessons[bookReaderIndex];
+    const hash =
+      "#topic=" + encodeURIComponent(bookReaderTopic.id) +
+      (lesson && lesson.id ? "&lesson=" + encodeURIComponent(lesson.id) : "");
+    try { history.replaceState(null, "", hash); } catch (e) {}
+  }
+
+  function clearBookHash() {
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  }
+
+  function markBookLessonRead(topicId, lessonId) {
+    if (!topicId || !lessonId) return;
+    if (!state.readLessons || typeof state.readLessons !== "object" || Array.isArray(state.readLessons)) state.readLessons = {};
+    const arr = Array.isArray(state.readLessons[topicId]) ? state.readLessons[topicId] : (state.readLessons[topicId] = []);
+    if (!arr.includes(lessonId)) {
+      arr.push(lessonId);
+      saveState();
+    }
+  }
+
+  function bookReadCount(topicId) {
+    if (!state.readLessons || !Array.isArray(state.readLessons[topicId])) return 0;
+    return state.readLessons[topicId].length;
+  }
+
+  function renderBookReaderShell() {
+    const el = document.getElementById("bookReader");
+    if (!el || !bookReaderTopic) return;
+    const speeds = [0.5, 0.8, 1, 1.5];
+    const rate = Math.round((Number(state.speechRate) || 0.9) * 100) / 100;
+    if (!speeds.includes(rate)) speeds.push(rate);
+    speeds.sort((a, b) => a - b);
+    const speedOptions = speeds
+      .map((s) => `<option value="${s}"${s === rate ? " selected" : ""}>${s}×</option>`)
+      .join("");
+    el.innerHTML = `
+      <div class="br-topbar">
+        <button type="button" class="btn" id="brBackBtn">← 返回教材冊</button>
+        <h2 class="br-title">${esc(bookReaderTopic.title)}</h2>
+        <span class="count-text" id="brReadCount"></span>
+      </div>
+      <div class="br-controls">
+        <input class="input-box" id="brSearchInput" type="search" value="${esc(bookReaderQuery)}" placeholder="搜尋本冊課堂…" />
+        <select class="input-box" id="brSpeedSelect" aria-label="朗讀速度">${speedOptions}</select>
+        <label class="check-line"><input type="checkbox" id="brReadingsToggle" checked /> 顯示假名</label>
+      </div>
+      <div class="br-lesson-list" id="brLessonList"></div>
+      <div id="brLesson"></div>
+      <div class="br-nav">
+        <button type="button" class="btn" id="brPrevBtn">← 上一課</button>
+        <button type="button" class="btn" id="brNextBtn">下一課 →</button>
+      </div>
+      <p class="br-status" id="brStatus"></p>`;
+    updateBookReadCount();
+  }
+
+  function updateBookReadCount() {
+    const el = document.getElementById("brReadCount");
+    if (!el || !bookReaderTopic) return;
+    const total = bookReaderLessons.length;
+    el.textContent = total ? `已讀 ${bookReadCount(bookReaderTopic.id)}/${total} 課` : "";
+  }
+
+  function renderBookLessonList() {
+    const listEl = document.getElementById("brLessonList");
+    if (!listEl || !bookReaderTopic) return;
+    const q = bookReaderQuery.trim().normalize("NFKC").toLowerCase();
+    const readSet = new Set(
+      state.readLessons && Array.isArray(state.readLessons[bookReaderTopic.id])
+        ? state.readLessons[bookReaderTopic.id]
+        : []
+    );
+    const frag = document.createDocumentFragment();
+    bookReaderLessons.forEach((lesson, i) => {
+      const title = (lesson.level ? "#" + lesson.level + " · " : "") + lesson.title;
+      if (q && !title.normalize("NFKC").toLowerCase().includes(q)) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "br-lesson-btn" + (i === bookReaderIndex ? " active" : "");
+      btn.dataset.lessonIdx = String(i);
+      const label = document.createElement("span");
+      label.textContent = title;
+      btn.appendChild(label);
+      if (readSet.has(lesson.id)) {
+        const mark = document.createElement("span");
+        mark.className = "br-read";
+        mark.textContent = "✓ 已讀";
+        btn.appendChild(mark);
+      }
+      frag.appendChild(btn);
+    });
+    listEl.replaceChildren(frag);
+  }
+
+  function renderBookLessonHTML(lesson) {
+    bookReaderExamples = [];
+    bookReaderQuestions = lesson.questions || [];
+    const installed = bookReaderInstalled || [];
+    let html = `<h2 class="br-lesson-title">${esc(lesson.title)}</h2>`;
+    if (lesson.level) html += `<small>#${esc(lesson.level)}</small>`;
+    (lesson.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
+    (lesson.sections || []).forEach((block) => {
+      html += `<section><h3>${esc(block.title)}</h3>`;
+      (block.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
+      (block.examples || []).forEach((row) => {
+        const spoken = bookReaderSpoken(row.jp);
+        const exIdx = bookReaderExamples.length;
+        bookReaderExamples.push({ audio: row.audio || "", reading: row.reading || "", spoken });
+        html += `<figure>`;
+        if (row.label) html += `<small>${esc(row.label)}</small>`;
+        html += `<div class="jp" lang="ja">${renderRuby(row.jp)}</div>`;
+        if (row.reading && row.reading !== row.jp) html += `<small class="kana">${esc(row.reading)}</small>`;
+        if (row.zh) html += `<p>${esc(row.zh)}</p>`;
+        if (row.note) html += `<small>${esc(row.note)}</small>`;
+        html += `<button type="button" class="btn btn-primary br-listen-btn" data-ex-idx="${exIdx}">${row.audio ? "聽音調示範" : "朗讀"}</button>`;
+        html += `</figure>`;
+      });
+      html += `</section>`;
+    });
+    if (lesson.links && lesson.links.length) {
+      html += `<section><h3>延伸課堂</h3>`;
+      lesson.links.forEach((link) => {
+        if (installed.includes(link.topic) || link.topic === bookReaderTopic.id) {
+          html += `<a href="#topic=${encodeURIComponent(link.topic)}&lesson=${encodeURIComponent(link.id)}" data-link-topic="${esc(link.topic)}" data-link-lesson="${esc(link.id)}">${esc(link.label)}</a><br>`;
+        } else {
+          html += `<span>${esc(link.label)}（需下載相關主題）</span><br>`;
+        }
+      });
+      html += `</section>`;
+    }
+    (lesson.questions || []).forEach((q, qi) => {
+      html += `<section><h3>選擇答案</h3><p>${renderRuby(q.prompt)}</p><div class="quiz-options">`;
+      (q.choices || []).forEach((c, i) => {
+        html += `<button type="button" class="quiz-opt" data-q="${qi}" data-choice="${i}">${renderRuby(c)}</button>`;
+      });
+      html += `</div><p class="feedback" role="status"></p></section>`;
+    });
+    return html;
+  }
+
+  function playBookReaderExample(ex) {
+    stopBookReaderAudio();
+    if (ex.audio) {
+      const audio = new Audio(bookReaderAudioUrl(ex.audio));
+      audio.playbackRate = Math.min(1.5, Math.max(0.5, Number(state.speechRate) || 0.9));
+      bookReaderAudio = audio;
+      audio.play().catch(() => {
+        const statusEl = document.getElementById("brStatus");
+        if (statusEl) statusEl.textContent = "未能播放音調示範，請確認已下載本冊。";
+      });
+      return;
+    }
+    bookReaderSpeak(ex.reading || ex.spoken);
+  }
+
+  function answerBookReaderQuiz(optBtn) {
+    const qi = Number(optBtn.dataset.q);
+    const choice = Number(optBtn.dataset.choice);
+    const q = bookReaderQuestions[qi];
+    if (!q) return;
+    const section = optBtn.closest("section");
+    if (!section) return;
+    const ok = choice === q.answer;
+    section.querySelectorAll(".quiz-opt").forEach((b) => b.classList.remove("correct", "wrong"));
+    optBtn.classList.add(ok ? "correct" : "wrong");
+    const result = section.querySelector(".feedback");
+    if (result) {
+      result.classList.toggle("correct", ok);
+      result.classList.toggle("wrong", !ok);
+      result.textContent = (ok ? "答啱。" : "再試一次。") + ((q.feedback && q.feedback[choice]) || q.explanation || "");
+    }
+  }
+
+  function showBookLesson(i, scrollTop) {
+    if (!bookReaderTopic || !bookReaderLessons.length) return;
+    const idx = Math.max(0, Math.min(i, bookReaderLessons.length - 1));
+    bookReaderIndex = idx;
+    stopBookReaderAudio();
+    const lesson = bookReaderLessons[idx];
+    const lessonEl = document.getElementById("brLesson");
+    if (lessonEl) lessonEl.innerHTML = renderBookLessonHTML(lesson);
+    const statusEl = document.getElementById("brStatus");
+    if (statusEl) statusEl.textContent = "";
+    const prevBtn = document.getElementById("brPrevBtn");
+    const nextBtn = document.getElementById("brNextBtn");
+    if (prevBtn) prevBtn.disabled = idx <= 0;
+    if (nextBtn) nextBtn.disabled = idx >= bookReaderLessons.length - 1;
+    if (lesson.id) markBookLessonRead(bookReaderTopic.id, lesson.id);
+    renderBookLessonList();
+    updateBookReadCount();
+    updateBookHash();
+    if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function openBookInApp(topicId, lessonId) {
+    if (!topicId) return;
+    try {
+      if (!booksCatalog) booksCatalog = await fetchJSON("./topics/catalog.json");
+    } catch (e) {
+      showToast("未能讀取教材冊目錄，請連線後再試。");
+      return;
+    }
+    const topic = (booksCatalog || []).find((t) => t.id === topicId);
+    if (!topic) {
+      showToast("找不到呢本教材冊。");
+      return;
+    }
+    // Same book already open: just jump to the lesson.
+    if (bookReaderTopic && bookReaderTopic.id === topicId && bookReaderLessons.length) {
+      if (!lessonId) return;
+      const found = bookReaderLessons.findIndex((l) => l.id === lessonId);
+      showBookLesson(found >= 0 ? found : 0, true);
+      return;
+    }
+    let lessons = [];
+    let loadError = "";
+    try {
+      const data = await fetchJSON("./topics/" + topic.url);
+      lessons = Array.isArray(data) ? data : [];
+    } catch (e) {
+      loadError = "呢個主題未能讀取。請返回已下載主題，或連線去全站設定重新下載。";
+    }
+    await ensureBookInstalled();
+    bookReaderTopic = topic;
+    bookReaderLessons = lessons;
+    bookReaderIndex = -1;
+    bookReaderQuery = "";
+    if (currentActiveTab !== "books") switchToTab("books", false);
+    const listEl = document.getElementById("booksList");
+    const readerEl = document.getElementById("bookReader");
+    if (listEl) listEl.hidden = true;
+    if (readerEl) readerEl.hidden = false;
+    bookReaderOpen = true;
+    syncQuickFilterBtn();
+    renderBookReaderShell();
+    if (loadError) {
+      const statusEl = document.getElementById("brStatus");
+      if (statusEl) statusEl.textContent = loadError;
+      const prevBtn = document.getElementById("brPrevBtn");
+      const nextBtn = document.getElementById("brNextBtn");
+      if (prevBtn) prevBtn.disabled = true;
+      if (nextBtn) nextBtn.disabled = true;
+      return;
+    }
+    const idx = lessonId ? bookReaderLessons.findIndex((l) => l.id === lessonId) : 0;
+    showBookLesson(idx >= 0 ? idx : 0, false);
+  }
+
+  function closeBookReader(clearHash) {
+    stopBookReaderAudio();
+    bookReaderTopic = null;
+    bookReaderLessons = [];
+    bookReaderIndex = -1;
+    bookReaderOpen = false;
+    const listEl = document.getElementById("booksList");
+    const readerEl = document.getElementById("bookReader");
+    if (readerEl) {
+      readerEl.hidden = true;
+      readerEl.innerHTML = "";
+    }
+    if (listEl) {
+      listEl.hidden = false;
+      if (booksCatalog) renderBooksCatalog(listEl);
+    }
+    syncQuickFilterBtn();
+    if (clearHash !== false) clearBookHash();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  // Reader events (delegated on #bookReader so re-rendered content keeps working).
+  document.getElementById("bookReader")?.addEventListener("click", (e) => {
+    if (e.target.closest("#brBackBtn")) {
+      closeBookReader(true);
+      return;
+    }
+    if (e.target.closest("#brPrevBtn")) {
+      if (bookReaderIndex > 0) showBookLesson(bookReaderIndex - 1, true);
+      return;
+    }
+    if (e.target.closest("#brNextBtn")) {
+      if (bookReaderIndex < bookReaderLessons.length - 1) showBookLesson(bookReaderIndex + 1, true);
+      return;
+    }
+    const lessonBtn = e.target.closest(".br-lesson-btn");
+    if (lessonBtn) {
+      showBookLesson(Number(lessonBtn.dataset.lessonIdx), true);
+      return;
+    }
+    const listenBtn = e.target.closest(".br-listen-btn");
+    if (listenBtn) {
+      const ex = bookReaderExamples[Number(listenBtn.dataset.exIdx)];
+      if (ex) playBookReaderExample(ex);
+      return;
+    }
+    const quizOpt = e.target.closest(".quiz-opt");
+    if (quizOpt) {
+      answerBookReaderQuiz(quizOpt);
+      return;
+    }
+    const link = e.target.closest("[data-link-topic]");
+    if (link) {
+      e.preventDefault();
+      openBookInApp(link.dataset.linkTopic, link.dataset.linkLesson || null);
+      return;
+    }
+  });
+
+  document.getElementById("bookReader")?.addEventListener("input", (e) => {
+    if (e.target && e.target.id === "brSearchInput") {
+      bookReaderQuery = e.target.value;
+      renderBookLessonList();
+    }
+  });
+
+  document.getElementById("bookReader")?.addEventListener("change", (e) => {
+    if (!e.target) return;
+    if (e.target.id === "brSpeedSelect") {
+      state.speechRate = parseFloat(e.target.value) || 0.9;
+      saveState();
+    } else if (e.target.id === "brReadingsToggle") {
+      document.getElementById("bookReader")?.classList.toggle("hide-readings", !e.target.checked);
+    }
+  });
 
   // ---- TAB 7: FLASHCARDS ----
   async function rebuildFlashcards(doShuffle = false) {
@@ -2097,7 +2522,7 @@
 
   function syncQuickFilterBtn() {
     if (!quickFilterBtn) return;
-    quickFilterBtn.style.display = TAB_SEARCH_MAP[currentActiveTab] ? "inline-flex" : "none";
+    quickFilterBtn.style.display = TAB_SEARCH_MAP[currentActiveTab] && !bookReaderOpen ? "inline-flex" : "none";
   }
 
   function switchToTab(tab, scrollTop = true) {
@@ -2220,8 +2645,20 @@
       .catch(() => {});
   }
 
+  // ---- In-app reader deep links: #topic=<id>&lesson=<lessonId> ----
+  // Lets a shared link open the right book/lesson inside the main app.
+  // Navigation inside the app uses history.replaceState (no extra history
+  // entries), so this listener mainly handles external links and back/forward.
+  window.addEventListener("hashchange", () => {
+    const h = parseBookHash();
+    if (h.topic) openBookInApp(h.topic, h.lesson);
+    else if (bookReaderOpen) closeBookReader(false);
+  });
+
   // ---- Initial Boot ----
   renderKanaGrid();
   renderProgress();
   ensureManifest().then(() => renderProgress());
+  const deepLink = parseBookHash();
+  if (deepLink.topic) openBookInApp(deepLink.topic, deepLink.lesson);
 })();
