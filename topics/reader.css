@@ -1,48 +1,123 @@
-:root{color-scheme:light dark;--paper:#fffdf7;--card:#fff;--ink:#242d3a;--line:#ccd1d5;--accent:#334d79;--bar-bg:rgba(255,253,247,.94)}
-@media(prefers-color-scheme:dark){:root{--paper:#181d26;--card:#232c38;--ink:#f4f3f0;--line:#556071;--accent:#b0cffc;--bar-bg:rgba(24,29,38,.94)}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.65 system-ui,sans-serif}
-#readerHeader{position:sticky;top:0;z-index:20;background:var(--bar-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(.65rem + env(safe-area-inset-top)) clamp(.85rem,4vw,2rem) .65rem;display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;transition:transform .22s ease}
+/* 離線主題冊 reader.css — 與主程式 index.html 共用同一套設計語言。
+   所有色板、字體、圓角、陰影數值直接取自主程式 :root。
+   主程式本身只有淺色主題；深色主題是沿用主程式色系加深的衍生配色，
+   保留 reader 原有的 prefers-color-scheme 深色支援，避免開倒車。 */
+:root{
+  color-scheme:light dark;
+  --bg:#f6f7fb;
+  --surface:#ffffff;
+  --surface-soft:#f0f2f8;
+  --text:#182032;
+  --text-muted:#5b657a;
+  --primary:#e11d48;
+  --primary-hover:#be123c;
+  --primary-soft:#ffe4e9;
+  --accent:#2563eb;
+  --accent-soft:#dbeafe;
+  --success:#059669;
+  --success-soft:#d1fae5;
+  --warning:#d97706;
+  --warning-soft:#fef3c7;
+  --border:#e2e8f0;
+  --shadow:0 4px 16px rgba(15,23,42,.06);
+  --radius:16px;
+  --radius-sm:10px;
+  --font-sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang HK","Microsoft JhengHei",sans-serif;
+  --font-jp:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",system-ui,sans-serif;
+  --bar-bg:rgba(255,255,255,.94);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#10141f;
+    --surface:#1a2233;
+    --surface-soft:#232c40;
+    --text:#e8ecf4;
+    --text-muted:#9aa5b8;
+    --primary:#fb7185;
+    --primary-hover:#fda4af;
+    --primary-soft:#3f1d2b;
+    --accent:#7aa5f8;
+    --accent-soft:#1e2c4a;
+    --success:#34d399;
+    --success-soft:#123524;
+    --warning:#fbbf24;
+    --warning-soft:#33270e;
+    --border:#2b3548;
+    --shadow:0 4px 16px rgba(0,0,0,.35);
+    --bar-bg:rgba(26,34,51,.94);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:1rem;line-height:1.5;min-height:100vh}
+
+/* Header：對齊主程式 .app-header（實色表面、1px 底線、隱藏動畫） */
+#readerHeader{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--border);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;transition:transform .22s ease}
 #readerHeader.header-hidden{transform:translateY(-100%)}
-main{max-width:50rem;margin:auto;padding:.8rem clamp(.85rem,4vw,2rem) calc(5.5rem + env(safe-area-inset-bottom))}
-.controls{display:flex;justify-content:flex-start;align-items:center;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+#readerHeader a{color:var(--text-muted);text-decoration:none;font-size:14px;font-weight:600;padding:9px 14px;border-radius:var(--radius-sm);min-height:40px;display:inline-flex;align-items:center}
+#readerHeader a:hover{background:var(--surface-soft);color:var(--text)}
+#readerHeader a#home{color:var(--text);font-weight:700;font-size:16px}
+
+main{max-width:50rem;margin:0 auto;padding:20px 16px calc(88px + env(safe-area-inset-bottom))}
+.controls{display:flex;justify-content:flex-start;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+label{font-size:14px;font-weight:600}
 a{color:var(--accent);text-underline-offset:.25em}
-h1{line-height:1.25;margin:1rem 0 .8rem;font-size:1.5rem}
-h2{font-size:1.28rem}
-h3{font-size:1.1rem}
-.topic,button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:.5rem;background:var(--card);padding:.45rem .75rem}
-.topic{display:block;margin:.5rem 0;text-decoration:none}
+h1{font-size:20px;font-weight:700;line-height:1.25;margin:0 0 4px}
+h2{font-size:18px;font-weight:700;line-height:1.3;margin:16px 0 8px}
+h3{font-size:16px;font-weight:700;margin:0 0 8px}
+
+/* 按鈕：對齊主程式 .btn；輸入框／下拉選單：對齊主程式 .input-box */
+button{font:inherit;cursor:pointer;margin:.2rem .3rem .2rem 0;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;padding:9px 16px;border-radius:var(--radius-sm);min-height:42px;transition:background .15s,border-color .15s,transform .1s}
+button:hover{background:var(--surface-soft)}
+button:active{transform:scale(.98)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--primary)}
+select{font:inherit;color:var(--text);border:1.5px solid var(--border);background:var(--surface);border-radius:var(--radius-sm);padding:10px 14px;font-size:14px;min-height:42px}
+select:focus{outline:none;border-color:var(--primary)}
+input{font:inherit;color:var(--text)}
+
+/* 教材連結：對齊主程式 .book-link（圓角膠囊） */
+.topic{display:inline-flex;align-items:center;margin:0;text-decoration:none;color:var(--text);border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.topic:hover{background:var(--surface-soft)}
+#topics{display:flex;flex-wrap:wrap;gap:8px}
+#topics h2{flex-basis:100%;margin:18px 0 0}
+#topics h2:first-child{margin-top:8px}
+
 #lessons{display:block;max-width:100%;width:100%}
-section{border-top:1px solid var(--line);padding:.5rem 0}
-figure{margin:.65rem 0;padding:.7rem 1rem;background:var(--card);border:1px solid var(--line);border-radius:.6rem}
-.jp{font-size:1.24rem}
-button{cursor:pointer;margin:.2rem .3rem .2rem 0}
-button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--accent)}
+section{border-top:1px solid var(--border);padding:12px 0}
+
+/* 例句卡：對齊主程式 .card */
+figure{margin:12px 0;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.jp{font-family:var(--font-jp);font-size:20px;font-weight:700;line-height:1.6}
 .hide-readings rt,.hide-readings .kana{display:none}
-rt{font-size:.6em}
-small{display:block}
-p{margin:.6rem 0}
-.feedback{font-weight:600}
+ruby rt{font-size:.55em;color:var(--text-muted);font-weight:500}
+small{display:block;font-size:13px;color:var(--text-muted)}
+p{margin:0 0 12px}
+.feedback{font-weight:700;font-size:14px}
+#status{font-size:14px;color:var(--text-muted)}
 #status:empty{display:none}
 a,button,select{overflow-wrap:anywhere}
-#search,#sheetSearch{display:block;font:inherit;padding:.5rem .75rem;margin-bottom:.6rem;width:100%;border:1px solid var(--line);border-radius:.5rem;background:var(--card);color:inherit}
-footer{border-top:1px solid var(--line);margin-top:2rem;padding-top:1rem;font-size:.85rem}
+#search,#sheetSearch{display:block;font:inherit;padding:10px 14px;margin-bottom:12px;width:100%;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:14px;min-height:42px}
+#search:focus,#sheetSearch:focus{outline:none;border-color:var(--primary)}
+footer{border-top:1px solid var(--border);margin-top:2rem;padding-top:1rem;font-size:13px;color:var(--text-muted)}
 
 .reader-bottom-bar{display:none}
-.lesson-sheet-backdrop{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.48);display:flex;align-items:flex-end}
+.lesson-sheet-backdrop{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.5);display:flex;align-items:flex-end}
 .lesson-sheet-backdrop[hidden]{display:none}
-.lesson-sheet{width:100%;max-width:50rem;margin:0 auto;background:var(--paper);border-radius:18px 18px 0 0;padding:.65rem 1rem calc(1.1rem + env(safe-area-inset-bottom));max-height:78dvh;display:flex;flex-direction:column;gap:.5rem;box-shadow:0 -10px 28px rgba(0,0,0,.22)}
-.sheet-handle{width:38px;height:4px;border-radius:999px;background:var(--line);margin:0 auto .2rem}
-.sheet-top{display:flex;justify-content:space-between;align-items:center}
-.sheet-list{overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;padding-bottom:.4rem}
-.sheet-item{width:100%;text-align:left;margin:0;padding:.6rem .8rem;border-radius:.6rem;border:1px solid var(--line);background:var(--card)}
-.sheet-item.active{border-color:var(--accent);font-weight:700}
 
+/* 底部選課表：對齊主程式 .mobile-sheet */
+.lesson-sheet{width:100%;max-width:560px;margin:0 auto;background:var(--surface);border-radius:20px 20px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));max-height:82dvh;display:flex;flex-direction:column;gap:8px;box-shadow:0 -10px 30px rgba(15,23,42,.18);overflow-y:auto}
+.sheet-handle{width:38px;height:4px;border-radius:999px;background:var(--border);margin:0 auto 12px;flex-shrink:0}
+.sheet-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sheet-top strong{font-size:16px;font-weight:700}
+.sheet-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+.sheet-item{width:100%;text-align:left;margin:0;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-size:14px;font-weight:600}
+.sheet-item.active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:700}
+
+/* 手機底部列：對齊主程式 .mobile-bottom-bar（斷點 819px） */
 @media(max-width:819px){
   #toolbar{display:none}
-  .reader-bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;align-items:stretch;gap:4px;padding:.4rem .45rem calc(.4rem + env(safe-area-inset-bottom));background:var(--bar-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+  .reader-bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;align-items:stretch;gap:4px;padding:4px 4px calc(4px + env(safe-area-inset-bottom));background:var(--bar-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--border)}
   .reader-bottom-bar[hidden]{display:none}
-  .reader-bottom-bar button{flex:1;margin:0;padding:.5rem .25rem;font-size:.86rem;font-weight:600;border-radius:.6rem;min-height:42px;white-space:nowrap}
-  .reader-bottom-bar button.active{border-color:var(--accent);color:var(--accent)}
+  .reader-bottom-bar button{flex:1;margin:0;padding:5px 2px;font-size:12px;font-weight:700;border:none;border-radius:10px;min-height:46px;white-space:nowrap;background:transparent;color:var(--text-muted)}
+  .reader-bottom-bar button.active{background:var(--primary-soft);color:var(--primary)}
   .reader-bottom-bar button:disabled{opacity:.4;cursor:default}
 }
