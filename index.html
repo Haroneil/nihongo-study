@@ -1973,11 +1973,11 @@
   </div>
 
   <nav class="mobile-bottom-bar" id="mobileBottomBar" aria-label="手機底部導航">
+    <button type="button" class="mbb-btn active" data-mtab="kana"><span class="mbb-ico">あ</span><span>五十音圖</span></button>
     <button type="button" class="mbb-btn" data-mtab="vocab"><span class="mbb-ico">📖</span><span>詞彙</span></button>
     <button type="button" class="mbb-btn" data-mtab="grammar"><span class="mbb-ico">📘</span><span>文法</span></button>
-    <button type="button" class="mbb-btn" data-mtab="kanji"><span class="mbb-ico">漢</span><span>漢字</span></button>
     <button type="button" class="mbb-btn" data-mtab="books"><span class="mbb-ico">📚</span><span>教材</span></button>
-    <button type="button" class="mbb-btn active" id="mobileMoreBtn"><span class="mbb-ico">☰</span><span>更多</span></button>
+    <button type="button" class="mbb-btn" id="mobileMoreBtn"><span class="mbb-ico">☰</span><span>更多</span></button>
   </nav>
 
   <!-- Mobile More Tabs Bottom Sheet -->
@@ -2514,7 +2514,7 @@
       document.querySelectorAll("#mobileMoreGrid [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
       const moreBtn = document.getElementById("mobileMoreBtn");
       if (moreBtn) {
-        const directTabs = ["vocab", "grammar", "kanji", "books"];
+        const directTabs = ["kana", "vocab", "grammar", "books"];
         moreBtn.classList.toggle("active", !directTabs.includes(tab));
       }
     };
