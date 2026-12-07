@@ -50,3 +50,10 @@ https://github.com/tomoshi-app/tomoshi-dict-data
 https://doi.org/10.15084/0002000610　https://creativecommons.org/licenses/by/4.0/
 索引依 W1ght 的 Yomitan 轉換檔整理：https://github.com/W1ght/ninjal-bunkei-yomitan
 修改包括匯總同一項的不同寫法、整理功能分類及接續格式，並連接本站原創中文說明與例句。未收錄該資料庫的解釋文字和例句；分類不代表官方 JLPT 分級。
+
+JLPT 詞彙與漢字擴充及港式繁體釋義補充：
+- OpenJLPT（evanclan/OpenJLPT），CC BY-SA 4.0：https://github.com/evanclan/OpenJLPT
+- zh-ja-dict（inakaegg/zh-ja-dict），CC BY-SA 4.0：https://github.com/inakaegg/zh-ja-dict
+- jitendex-yomitan-zh（greyindex/jitendex-yomitan-zh，衍生自 Stephen Kraus 之 Jitendex、EDRDG JMdict 及 Tatoeba CC BY 2.0 FR 例句），CC BY-SA 4.0：https://github.com/greyindex/jitendex-yomitan-zh
+- KanjiVG 漢字筆順資料（Ulrich Apel），CC BY-SA 3.0：https://kanjivg.tagaini.net/
+修改包括篩選、去重、OpenCC 香港繁體（s2hk）與廣東話口語詞彙轉換、羅馬音與主題分類整理。
