@@ -1,7 +1,33 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffdf7"><title>離線主題冊 · NihongoAI</title><link rel="stylesheet" href="reader.css"><script src="reader.js" type="module"></script></head>
-<body><main><header><a href="../index.html">← 返回主程式</a> · <a id="home" href="reader.html">NihongoAI · 離線主題冊</a></header><h1 id="title">教材目錄</h1>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fffdf7"><title>離線主題冊 · NihongoAI</title><link rel="stylesheet" href="reader.css"><script src="reader.js" type="module"></script></head>
+<body>
+<header id="readerHeader"><a href="../index.html">← 返回主程式</a> · <a id="home" href="reader.html">NihongoAI · 離線主題冊</a></header>
+<main>
+<h1 id="title">教材目錄</h1>
 <p id="status" role="status">讀取中…</p>
-<div id="topics"></div><div id="toolbar" hidden><label>搜尋本冊 <input id="search" type="search" placeholder="日文、標題或程度"></label><label>選擇教材<select id="lessons"></select></label>
+<div id="topics"></div>
+<div id="toolbar" hidden><label>搜尋本冊 <input id="search" type="search" placeholder="日文、標題或程度"></label><label>選擇教材<select id="lessons"></select></label>
 <div class="controls"><div><button id="prev">上一項</button><button id="next">下一項</button></div><label>速度 <select id="speed"><option>0.5</option><option>0.8</option><option selected>1</option><option>1.5</option></select> ×</label><label><input id="readings" type="checkbox" checked> 顯示假名</label></div></div>
-<article id="lesson"></article><footer><a href="../data/license-lexicon-attribution.txt">詞典來源及授權</a> · <a href="../data/license-lexical-lessons.txt">語料來源及授權</a> · <a href="../speech/openjtalk/NOTICES.txt">語音授權</a></footer><noscript>請啟用 JavaScript 閱讀離線教材。</noscript></main></body></html>
+<article id="lesson"></article>
+<footer><a href="../data/license-lexicon-attribution.txt">詞典來源及授權</a> · <a href="../data/license-lexical-lessons.txt">語料來源及授權</a> · <a href="../speech/openjtalk/NOTICES.txt">語音授權</a></footer>
+<noscript>請啟用 JavaScript 閱讀離線教材。</noscript>
+</main>
+<nav id="readerBottomBar" class="reader-bottom-bar" aria-label="教材閱讀工具列" hidden>
+  <button type="button" id="rPrev">◀ 上項</button>
+  <button type="button" id="rReadings" class="active">仮名</button>
+  <button type="button" id="rSpeed">1×</button>
+  <button type="button" id="rLessonsBtn">📑 選課</button>
+  <button type="button" id="rNext">下項 ▶</button>
+</nav>
+<div id="lessonSheet" class="lesson-sheet-backdrop" hidden>
+  <div class="lesson-sheet" role="dialog" aria-modal="true" aria-label="選擇教材">
+    <div class="sheet-handle"></div>
+    <div class="sheet-top">
+      <strong>選擇教材</strong>
+      <button type="button" id="sheetClose">關閉</button>
+    </div>
+    <input id="sheetSearch" type="search" placeholder="搜尋本冊課堂、日文或程度…">
+    <div id="sheetList" class="sheet-list"></div>
+  </div>
+</div>
+</body></html>

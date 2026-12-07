@@ -449,6 +449,11 @@
           ? `共 ${total.toLocaleString()} 個詞彙（顯示前 ${slice.length.toLocaleString()} 個）`
           : `共 ${total.toLocaleString()} 個詞彙`;
     }
+    const stripInfo = document.getElementById("vocabStripInfo");
+    if (stripInfo) {
+      const lvTxt = vocabLevel === "ALL" ? "全部等級" : vocabLevel;
+      stripInfo.textContent = `${lvTxt} · 共 ${total.toLocaleString()} 個詞彙`;
+    }
 
     if (!total) {
       grid.innerHTML = '<div class="card" style="grid-column:1/-1; color:var(--text-muted); text-align:center;">找不到相符的詞彙，請試試其他關鍵字或篩選條件。</div>';
@@ -604,6 +609,8 @@
         return hay.includes(q);
       });
       if (countEl) countEl.textContent = `共 ${list.length} 篇深化專題`;
+      const gStripInfo = document.getElementById("grammarStripInfo");
+      if (gStripInfo) gStripInfo.textContent = `${grammarLevel === "ALL" ? "全部等級" : grammarLevel} · 深化專題 ${list.length} 篇`;
       if (!list.length) {
         deepEl.innerHTML = '<div class="card" style="color:var(--text-muted); text-align:center;">此等級或關鍵字下暫無相符的深化專題（專題主要涵蓋 N2–N1 易混淆句型）。</div>';
         return;
@@ -672,6 +679,11 @@
         total > slice.length
           ? `共 ${total.toLocaleString()} 條句型（顯示前 ${slice.length.toLocaleString()} 條）`
           : `共 ${total.toLocaleString()} 條句型`;
+    }
+    const gStripInfo = document.getElementById("grammarStripInfo");
+    if (gStripInfo) {
+      const lvTxt = grammarLevel === "ALL" ? "全部等級" : grammarLevel;
+      gStripInfo.textContent = `${lvTxt} · 共 ${total.toLocaleString()} 條句型`;
     }
 
     if (!total) {
@@ -890,22 +902,37 @@
       .join("");
 
     detailEl.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border);">
-        <div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span style="font-family:var(--font-jp); font-size:28px; font-weight:800;">${esc(v.dict)}</span>
-            <span style="font-family:var(--font-jp); font-size:16px; color:var(--primary); font-weight:700;">${esc(v.reading)}</span>
-            <span class="jlpt-badge jlpt-${esc(v.level)}">${esc(v.level)}</span>
-          </div>
-          <div style="margin-top:4px; font-size:13px; color:var(--text-muted);">
-            ${grp ? `<span class="pos-tag" style="margin-left:0; margin-right:6px;">${esc(grp)}</span>` : ""}
-            ${tr ? `<span class="pos-tag" style="margin-left:0;">${esc(tr)}</span>` : ""}
-          </div>
-          ${v.m ? `<div style="margin-top:8px; font-size:15px; font-weight:600;">${esc(v.m)}</div>` : ""}
+      <div class="split-collapsed-bar">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <strong style="font-family:var(--font-jp); font-size:20px; color:var(--primary);">${esc(v.dict)}</strong>
+          <span style="font-size:13px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(v.reading)}${v.m ? " · " + esc(v.m.split("；")[0]) : ""}</span>
         </div>
-        <button type="button" class="btn btn-primary" data-speak="${esc(v.dict)}">🔊 朗讀原形</button>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <button type="button" class="strip-btn" data-speak="${esc(v.dict)}">🔊</button>
+          <button type="button" class="split-collapse-btn" data-split-toggle="verbDetail" data-expand="1">展開 ▼</button>
+        </div>
       </div>
-      <div class="verb-forms">${formsHtml}</div>
+      <div class="verb-detail-full">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border);">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-family:var(--font-jp); font-size:28px; font-weight:800;">${esc(v.dict)}</span>
+              <span style="font-family:var(--font-jp); font-size:16px; color:var(--primary); font-weight:700;">${esc(v.reading)}</span>
+              <span class="jlpt-badge jlpt-${esc(v.level)}">${esc(v.level)}</span>
+            </div>
+            <div style="margin-top:4px; font-size:13px; color:var(--text-muted);">
+              ${grp ? `<span class="pos-tag" style="margin-left:0; margin-right:6px;">${esc(grp)}</span>` : ""}
+              ${tr ? `<span class="pos-tag" style="margin-left:0;">${esc(tr)}</span>` : ""}
+            </div>
+            ${v.m ? `<div style="margin-top:8px; font-size:15px; font-weight:600;">${esc(v.m)}</div>` : ""}
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="btn btn-primary" data-speak="${esc(v.dict)}">🔊 朗讀原形</button>
+            <button type="button" class="split-collapse-btn" data-split-toggle="verbDetail" data-expand="0">收起 ▲</button>
+          </div>
+        </div>
+        <div class="verb-forms">${formsHtml}</div>
+      </div>
     `;
   }
 
@@ -1052,26 +1079,41 @@
         : "";
 
     box.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:flex-start; gap:16px; flex:1; min-width:240px;">
-          <div style="font-family:var(--font-jp); font-size:54px; font-weight:800; color:var(--primary); line-height:1; padding-top:2px;">${esc(k.c)}</div>
-          <div style="flex:1;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:18px;">${esc(k.m)}</strong>
-              <span class="jlpt-badge jlpt-${esc(k.lvl)}">${esc(k.lvl)}</span>
-              ${k.st ? `<span class="pos-tag" style="margin-left:0;">${esc(k.st)} 畫</span>` : ""}
-              ${k.rad ? `<span class="pos-tag" style="margin-left:0;">部首：${esc(k.rad)}</span>` : ""}
-            </div>
-            <div style="margin-top:6px; font-size:13px;"><strong>音讀：</strong><span style="font-family:var(--font-jp);">${esc(onStr)}</span></div>
-            <div style="margin-top:2px; font-size:13px;"><strong>訓讀：</strong><span style="font-family:var(--font-jp);">${esc(kunStr)}</span></div>
-            ${exHtml}
-          </div>
+      <div class="split-collapsed-bar">
+        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+          <strong style="font-family:var(--font-jp); font-size:24px; color:var(--primary); line-height:1;">${esc(k.c)}</strong>
+          <span class="jlpt-badge jlpt-${esc(k.lvl)}">${esc(k.lvl)}</span>
+          <span style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(k.m)}</span>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" data-speak="${esc(k.c)}">🔊 讀漢字</button>
-          <button type="button" class="btn" id="kanjiStrokeBtn" data-kstroke="${esc(k.c)}">✍️ 筆順動畫</button>
-          ${speakSample !== k.c ? `<button type="button" class="btn" data-speak="${esc(speakSample)}">🔊 訓讀示範</button>` : ""}
-          <button type="button" class="btn ${isMas ? "btn-success" : ""}" id="kanjiMasterToggleBtn" data-kchar="${esc(k.c)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+          <button type="button" class="strip-btn" data-speak="${esc(k.c)}">🔊</button>
+          <button type="button" class="strip-btn" id="kanjiMiniStrokeBtn" data-kstroke="${esc(k.c)}">✍️</button>
+          <button type="button" class="split-collapse-btn" data-split-toggle="kanjiDetailBox" data-expand="1">展開 ▼</button>
+        </div>
+      </div>
+      <div class="kanji-detail-full">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:flex-start; gap:16px; flex:1; min-width:240px;">
+            <div style="font-family:var(--font-jp); font-size:54px; font-weight:800; color:var(--primary); line-height:1; padding-top:2px;">${esc(k.c)}</div>
+            <div style="flex:1;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong style="font-size:18px;">${esc(k.m)}</strong>
+                <span class="jlpt-badge jlpt-${esc(k.lvl)}">${esc(k.lvl)}</span>
+                ${k.st ? `<span class="pos-tag" style="margin-left:0;">${esc(k.st)} 畫</span>` : ""}
+                ${k.rad ? `<span class="pos-tag" style="margin-left:0;">部首：${esc(k.rad)}</span>` : ""}
+              </div>
+              <div style="margin-top:6px; font-size:13px;"><strong>音讀：</strong><span style="font-family:var(--font-jp);">${esc(onStr)}</span></div>
+              <div style="margin-top:2px; font-size:13px;"><strong>訓讀：</strong><span style="font-family:var(--font-jp);">${esc(kunStr)}</span></div>
+              ${exHtml}
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-primary" data-speak="${esc(k.c)}">🔊 讀漢字</button>
+            <button type="button" class="btn" id="kanjiStrokeBtn" data-kstroke="${esc(k.c)}">✍️ 筆順動畫</button>
+            ${speakSample !== k.c ? `<button type="button" class="btn" data-speak="${esc(speakSample)}">🔊 訓讀示範</button>` : ""}
+            <button type="button" class="btn ${isMas ? "btn-success" : ""}" id="kanjiMasterToggleBtn" data-kchar="${esc(k.c)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
+            <button type="button" class="split-collapse-btn" data-split-toggle="kanjiDetailBox" data-expand="0">收起 ▲</button>
+          </div>
         </div>
       </div>
     `;
@@ -1109,7 +1151,7 @@
     if (found) renderKanjiDetail(found);
   });
   document.getElementById("tab-kanji")?.addEventListener("click", (e) => {
-    const strokeBtn = e.target.closest("#kanjiStrokeBtn");
+    const strokeBtn = e.target.closest("#kanjiStrokeBtn, #kanjiMiniStrokeBtn");
     if (strokeBtn) {
       const k = (kanjiData || []).find((x) => x.c === strokeBtn.dataset.kstroke);
       if (k) openKanjiStrokeModal(k);
@@ -2037,8 +2079,112 @@
 
   document.getElementById("navTabs")?.addEventListener("click", (e) => {
     const btn = e.target.closest(".nav-btn");
-    if (btn && btn.dataset.tab) handleTabActivated(btn.dataset.tab);
+    if (btn && btn.dataset.tab) switchToTab(btn.dataset.tab, false);
   });
+
+  // ---- Mobile A + C Controls (Bottom Tab Bar, More Sheet, Auto-hide Header, FAB, Sticky Split) ----
+  const TAB_SEARCH_MAP = {
+    vocab: "vocabSearch",
+    grammar: "grammarSearch",
+    verbs: "verbSearch",
+    kanji: "kanjiSearch",
+    books: "booksSearchInput"
+  };
+  let currentActiveTab = "kana";
+  const moreSheet = document.getElementById("mobileMoreSheet");
+  const fabWrap = document.getElementById("mobileFabWrap");
+  const quickFilterBtn = document.getElementById("mobileQuickFilterBtn");
+
+  function syncQuickFilterBtn() {
+    if (!quickFilterBtn) return;
+    quickFilterBtn.style.display = TAB_SEARCH_MAP[currentActiveTab] ? "inline-flex" : "none";
+  }
+
+  function switchToTab(tab, scrollTop = true) {
+    if (!tab) return;
+    currentActiveTab = tab;
+    if (typeof window.activateTabVisual === "function") window.activateTabVisual(tab);
+    handleTabActivated(tab);
+    moreSheet?.classList.remove("open");
+    syncQuickFilterBtn();
+    document.querySelector(".app-header")?.classList.remove("header-hidden");
+    if (scrollTop) window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  document.getElementById("mobileBottomBar")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-mtab]");
+    if (btn) {
+      switchToTab(btn.dataset.mtab, true);
+      return;
+    }
+    if (e.target.closest("#mobileMoreBtn")) {
+      moreSheet?.classList.add("open");
+    }
+  });
+
+  document.getElementById("mobileMoreGrid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-mtab]");
+    if (btn) switchToTab(btn.dataset.mtab, true);
+  });
+  document.getElementById("mobileMoreCloseBtn")?.addEventListener("click", () => {
+    moreSheet?.classList.remove("open");
+  });
+
+  // Sticky split collapse/expand delegation (Kanji & Verbs)
+  document.addEventListener("click", (e) => {
+    const toggleBtn = e.target.closest("[data-split-toggle]");
+    if (toggleBtn) {
+      const target = document.getElementById(toggleBtn.dataset.splitToggle);
+      if (target) target.classList.toggle("collapsed", toggleBtn.dataset.expand !== "1");
+      return;
+    }
+    const jumpBtn = e.target.closest("[data-jump-search]");
+    if (jumpBtn) {
+      const targetId = jumpBtn.dataset.jumpSearch;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      setTimeout(() => document.getElementById(targetId)?.focus(), 250);
+    }
+  });
+
+  document.getElementById("vocabStripShuffleBtn")?.addEventListener("click", () => {
+    document.getElementById("vocabShuffleBtn")?.click();
+  });
+
+  document.getElementById("mobileTopBtn")?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  quickFilterBtn?.addEventListener("click", () => {
+    const targetId = TAB_SEARCH_MAP[currentActiveTab];
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (targetId) setTimeout(() => document.getElementById(targetId)?.focus(), 260);
+  });
+
+  // Auto-hide header & show FAB on scroll
+  let lastScrollY = window.scrollY || 0;
+  let scrollTicking = false;
+  const appHeader = document.querySelector(".app-header");
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (scrollTicking) return;
+      scrollTicking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY || 0;
+        const dy = y - lastScrollY;
+        if (appHeader && window.innerWidth <= 819) {
+          if (y < 40) appHeader.classList.remove("header-hidden");
+          else if (dy > 8 && y > 72) appHeader.classList.add("header-hidden");
+          else if (dy < -6) appHeader.classList.remove("header-hidden");
+        }
+        if (fabWrap) fabWrap.classList.toggle("show", y > 240);
+        lastScrollY = y;
+        scrollTicking = false;
+      });
+    },
+    { passive: true }
+  );
+  syncQuickFilterBtn();
 
   // ---- Service Worker Registration & Update Bar ----
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

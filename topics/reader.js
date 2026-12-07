@@ -71,6 +71,25 @@ function render(lesson) {
   }
 }
 const getJSON=async path=>{const res=await fetch(path);if(!res.ok)throw Error('not available');return res.json();};
+
+// Auto-hide sticky header on scroll down
+(() => {
+  const hdr=byId('readerHeader');
+  if(!hdr)return;
+  let lastY=window.scrollY||0,tick=false;
+  window.addEventListener('scroll',()=>{
+    if(tick)return;
+    tick=true;
+    requestAnimationFrame(()=>{
+      const y=window.scrollY||0,dy=y-lastY;
+      if(y<40)hdr.classList.remove('header-hidden');
+      else if(dy>8&&y>64)hdr.classList.add('header-hidden');
+      else if(dy<-6)hdr.classList.remove('header-hidden');
+      lastY=y;tick=false;
+    });
+  },{passive:true});
+})();
+
 async function start(){
   const catalog=await getJSON(base+'catalog.json');
   const info=await getJSON(base+'installed.json').catch(()=>({topics:[]}));installedTopics=info.topics;
@@ -87,11 +106,42 @@ async function start(){
   const lessons=await getJSON(topic.url);
   byId('title').textContent=topic.title;document.title=topic.title+' · 離線主題冊';
   const select=byId('lessons');
-  function display(){
+  const speeds=['0.5','0.8','1','1.5'];
+  function syncBottomBar(){
     const i=select.selectedIndex;
-    byId('prev').disabled=i<=0;byId('next').disabled=i<0||i>=select.options.length-1;
+    const prevDis=i<=0,nextDis=i<0||i>=select.options.length-1;
+    byId('prev').disabled=prevDis;byId('next').disabled=nextDis;
+    byId('rPrev').disabled=prevDis;byId('rNext').disabled=nextDis;
+    byId('rReadings').classList.toggle('active',byId('readings').checked);
+    byId('rSpeed').textContent=byId('speed').value+'×';
+  }
+  function renderSheetList(){
+    const listEl=byId('sheetList');
+    const q=byId('sheetSearch').value.trim().normalize('NFKC').toLowerCase();
+    const curVal=select.value;
+    listEl.replaceChildren();
+    const frag=document.createDocumentFragment();
+    lessons.forEach((lesson,i)=>{
+      const title=(lesson.level?'#'+lesson.level+' · ':'')+lesson.title;
+      if(q&&!title.normalize('NFKC').toLowerCase().includes(q))return;
+      const btn=make('button',title,'sheet-item'+(String(i)===curVal?' active':''));
+      btn.type='button';
+      btn.onclick=()=>{
+        if(byId('search').value){byId('search').value='';filter();}
+        select.value=String(i);
+        byId('lessonSheet').hidden=true;
+        display(true);
+      };
+      frag.append(btn);
+    });
+    listEl.append(frag);
+  }
+  function display(scrollTop=false){
+    const i=select.selectedIndex;
+    syncBottomBar();
     if(i<0){byId('lesson').replaceChildren();setStatus('本冊未有相符項目。');return;}
     setStatus('');render(lessons[Number(select.value)]);
+    if(scrollTop)window.scrollTo({top:0,behavior:'smooth'});
   }
   function filter(){
     const q=byId('search').value.trim().normalize('NFKC').toLowerCase();
@@ -102,15 +152,30 @@ async function start(){
       if(q&&!title.normalize('NFKC').toLowerCase().includes(q))return;
       const opt=make('option',title);opt.value=i;fragment.append(opt);
     });
-    select.append(fragment);display();
+    select.append(fragment);display(false);
   }
-  byId('prev').onclick=()=>{select.selectedIndex--;display();};
-  byId('next').onclick=()=>{select.selectedIndex++;display();};
+  byId('prev').onclick=()=>{select.selectedIndex--;display(true);};
+  byId('next').onclick=()=>{select.selectedIndex++;display(true);};
+  byId('rPrev').onclick=()=>{select.selectedIndex--;display(true);};
+  byId('rNext').onclick=()=>{select.selectedIndex++;display(true);};
+  byId('readings').onchange=e=>{document.documentElement.classList.toggle('hide-readings',!e.target.checked);syncBottomBar();};
+  byId('rReadings').onclick=()=>{const cb=byId('readings');cb.checked=!cb.checked;cb.dispatchEvent(new Event('change'));};
+  byId('speed').onchange=syncBottomBar;
+  byId('rSpeed').onclick=()=>{
+    const sel=byId('speed');
+    sel.value=speeds[(speeds.indexOf(sel.value)+1)%speeds.length];
+    syncBottomBar();
+  };
+  byId('rLessonsBtn').onclick=()=>{renderSheetList();byId('lessonSheet').hidden=false;};
+  byId('sheetClose').onclick=()=>{byId('lessonSheet').hidden=true;};
+  byId('lessonSheet').onclick=e=>{if(e.target===byId('lessonSheet'))byId('lessonSheet').hidden=true;};
+  byId('sheetSearch').oninput=renderSheetList;
   byId('search').oninput=filter;
-  byId('readings').onchange=e=>{document.documentElement.classList.toggle('hide-readings',!e.target.checked);};
-  select.onchange=display;
-  byId('toolbar').hidden=false;filter();
+  select.onchange=()=>display(false);
+  byId('toolbar').hidden=false;
+  byId('readerBottomBar').hidden=false;
+  filter();
   const index=lessons.findIndex(l=>l.id===params.get('lesson'));
-  if(index>=0){select.value=String(index);display();}
+  if(index>=0){select.value=String(index);display(false);}
 }
 start().catch(()=>setStatus('呢個主題未能讀取。請返回已下載主題，或連線去全站設定重新下載。'));

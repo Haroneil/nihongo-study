@@ -58,6 +58,12 @@
       position: sticky;
       top: 0;
       z-index: 30;
+      padding-top: env(safe-area-inset-top);
+      transition: transform 0.22s ease;
+    }
+
+    .app-header.header-hidden {
+      transform: translateY(-100%);
     }
 
     .header-inner {
@@ -1044,6 +1050,411 @@
     .pack-item .d { font-size: 12px; color: var(--text-muted); }
     .pack-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .update-bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 12px; border-radius: 12px; z-index: 60; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+
+    /* ===== Mobile A + C Hybrid Layout ===== */
+    .mobile-bottom-bar,
+    .mobile-fab-wrap,
+    .mobile-sticky-strip,
+    .split-collapse-btn,
+    .split-collapsed-bar {
+      display: none;
+    }
+
+    .mobile-sheet-backdrop {
+      align-items: flex-end;
+      padding: 0;
+    }
+
+    .mobile-sheet {
+      background: var(--surface);
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      border-radius: 20px 20px 0 0;
+      padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18);
+      max-height: 82dvh;
+      overflow-y: auto;
+    }
+
+    .mobile-sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 0 auto 12px;
+    }
+
+    .mobile-sheet-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .mobile-sheet-item {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .mobile-sheet-item.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .mobile-sheet-item .ms-ico {
+      font-size: 20px;
+      line-height: 1.1;
+    }
+
+    @media (max-width: 819px) {
+      .header-inner {
+        padding: 8px 12px;
+        flex-wrap: nowrap;
+        gap: 8px;
+      }
+
+      .brand {
+        min-width: 0;
+        gap: 8px;
+      }
+
+      .brand-badge {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        font-size: 16px;
+      }
+
+      .brand-title {
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .header-status {
+        flex-wrap: nowrap;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .offline-pill {
+        padding: 5px 6px;
+      }
+
+      .offline-pill-text {
+        display: none;
+      }
+
+      .overall-progress-pill {
+        font-size: 11px;
+        padding: 4px 8px;
+        white-space: nowrap;
+      }
+
+      .install-header-btn {
+        font-size: 11px;
+        padding: 4px 8px;
+        min-height: 28px;
+        white-space: nowrap;
+      }
+
+      .nav-bar {
+        display: none;
+      }
+
+      .main-container {
+        padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+      }
+
+      .panel-header {
+        margin-bottom: 10px;
+      }
+
+      .panel-title {
+        font-size: 18px;
+      }
+
+      .panel-desc {
+        font-size: 13px;
+      }
+
+      .mobile-bottom-bar {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border);
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+        justify-content: space-around;
+        align-items: stretch;
+      }
+
+      .mbb-btn {
+        flex: 1;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 5px 2px;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        cursor: pointer;
+        min-height: 46px;
+      }
+
+      .mbb-btn .mbb-ico {
+        font-size: 17px;
+        line-height: 1.1;
+      }
+
+      .mbb-btn.active {
+        color: var(--primary);
+        background: var(--primary-soft);
+      }
+
+      .mobile-fab-wrap.show {
+        display: flex;
+        position: fixed;
+        right: 12px;
+        bottom: calc(66px + env(safe-area-inset-bottom));
+        z-index: 35;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .mobile-fab-btn {
+        border: 1px solid var(--border);
+        background: rgba(24, 32, 50, 0.9);
+        color: #fff;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 8px 12px;
+        border-radius: 999px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+        cursor: pointer;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .toast {
+        bottom: calc(72px + env(safe-area-inset-bottom));
+      }
+
+      .update-bar {
+        bottom: calc(72px + env(safe-area-inset-bottom));
+        width: calc(100% - 24px);
+        max-width: 420px;
+        justify-content: space-between;
+      }
+
+      /* C: Sticky summary strip for Vocab & Grammar */
+      .mobile-sticky-strip {
+        display: flex;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(246, 247, 251, 0.95);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        padding: 7px 4px;
+        margin: 0 -4px 10px;
+        border-bottom: 1px solid var(--border);
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .mobile-sticky-strip .strip-info {
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .mobile-sticky-strip .strip-actions {
+        display: flex;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .strip-btn {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      /* C: Sticky Split View for Kana, Verbs & Kanji */
+      .split-collapse-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 1px solid var(--border);
+        background: var(--surface-soft);
+        color: var(--text-muted);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .kana-detail-card {
+        order: -1;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        max-height: 36dvh;
+        overflow-y: auto;
+        padding: 12px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+      }
+
+      .kana-detail-card .detail-hero {
+        padding-bottom: 8px;
+        margin-bottom: 8px;
+        gap: 10px;
+      }
+
+      .kana-detail-card .detail-big-char {
+        font-size: 42px;
+      }
+
+      .kana-detail-card .detail-meta h3 {
+        font-size: 18px;
+      }
+
+      .kana-detail-card .detail-pair {
+        margin-bottom: 8px;
+      }
+
+      .kana-detail-card .pair-val {
+        font-size: 20px;
+      }
+
+      .kana-detail-card .tip-box {
+        padding: 8px 10px;
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+
+      .kana-detail-card.collapsed {
+        max-height: none;
+        overflow: visible;
+        padding: 8px 12px;
+      }
+
+      .kana-detail-card.collapsed .kana-detail-body {
+        display: none;
+      }
+
+      .kana-detail-card.collapsed .split-collapsed-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      #kanjiDetailBox {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        max-height: 36dvh;
+        overflow-y: auto;
+        padding: 12px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+      }
+
+      #kanjiDetailBox.collapsed {
+        max-height: none;
+        overflow: visible;
+        padding: 8px 12px;
+      }
+
+      #kanjiDetailBox.collapsed .kanji-detail-full {
+        display: none;
+      }
+
+      #kanjiDetailBox.collapsed .split-collapsed-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .verb-detail {
+        order: -1;
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        max-height: 38dvh;
+        overflow-y: auto;
+        padding: 12px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+      }
+
+      .verb-detail.collapsed {
+        max-height: none;
+        overflow: visible;
+        padding: 8px 12px;
+      }
+
+      .verb-detail.collapsed .verb-detail-full {
+        display: none;
+      }
+
+      .verb-detail.collapsed .split-collapsed-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .verb-list {
+        max-height: none;
+      }
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
 </head>
@@ -1058,10 +1469,10 @@
         </div>
       </div>
       <div class="header-status">
-        <span class="offline-pill"><span class="offline-dot"></span>離線就緒</span>
+        <span class="offline-pill" title="離線就緒"><span class="offline-dot"></span><span class="offline-pill-text">離線就緒</span></span>
         <span class="overall-progress-pill" id="overallProgressPill">總進度 0%</span>
-        <button class="install-header-btn" id="openVoiceModalBtn" type="button" style="border-color:var(--accent); background:var(--accent-soft); color:var(--accent);">🔊 語音設定</button>
-        <button class="install-header-btn" id="openInstallModalBtn" type="button">📲 加到主畫面</button>
+        <button class="install-header-btn" id="openVoiceModalBtn" type="button" style="border-color:var(--accent); background:var(--accent-soft); color:var(--accent);">🔊 語音</button>
+        <button class="install-header-btn" id="openInstallModalBtn" type="button">📲 安裝</button>
       </div>
     </div>
   </header>
@@ -1100,35 +1511,51 @@
         <div class="kana-grid" id="kanaGrid"></div>
 
         <div class="card kana-detail-card" id="kanaDetailCard">
-          <div class="detail-hero">
-            <div class="detail-big-char" id="detailChar">あ</div>
-            <div class="detail-meta">
-              <h3 id="detailRomaji">a</h3>
-              <p id="detailRowLabel">あ行・平假名</p>
+          <div class="split-collapsed-bar">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <strong id="kanaMiniChar" style="font-family:var(--font-jp); font-size:22px; color:var(--primary);">あ</strong>
+              <span id="kanaMiniMeta" style="font-size:13px; font-weight:700; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">a · 平假名</span>
             </div>
-            <button class="btn btn-primary" id="detailSpeakBtn" type="button">🔊 發音</button>
-          </div>
-
-          <div class="detail-pair">
-            <div class="pair-box">
-              <div class="pair-label">平假名</div>
-              <div class="pair-val" id="detailHira">あ</div>
-            </div>
-            <div class="pair-box">
-              <div class="pair-label">片假名</div>
-              <div class="pair-val" id="detailKata">ア</div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="strip-btn" id="kanaMiniSpeakBtn" type="button">🔊</button>
+              <button class="split-collapse-btn" id="kanaExpandBtn" type="button">展開 ▼</button>
             </div>
           </div>
+          <div class="kana-detail-body">
+            <div class="detail-hero">
+              <div class="detail-big-char" id="detailChar">あ</div>
+              <div class="detail-meta">
+                <h3 id="detailRomaji">a</h3>
+                <p id="detailRowLabel">あ行・平假名</p>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                <button class="split-collapse-btn" id="kanaCollapseBtn" type="button">收起 ▲</button>
+                <button class="btn btn-primary" id="detailSpeakBtn" type="button">🔊 發音</button>
+              </div>
+            </div>
 
-          <div class="tip-box" id="detailTip">
-            發音提示：口自然張開，像廣東話「呀」的短音。
+            <div class="detail-pair">
+              <div class="pair-box">
+                <div class="pair-label">平假名</div>
+                <div class="pair-val" id="detailHira">あ</div>
+              </div>
+              <div class="pair-box">
+                <div class="pair-label">片假名</div>
+                <div class="pair-val" id="detailKata">ア</div>
+              </div>
+            </div>
+
+            <div class="tip-box" id="detailTip">
+              發音提示：口自然張開，像廣東話「呀」的短音。
+            </div>
+
+            <div style="display:flex; gap:8px;">
+              <button class="btn" id="detailStrokeBtn" type="button" style="flex:1;">✍ 筆順</button>
+              <button class="btn" id="detailMasterBtn" type="button" style="flex:1.4;">
+                標記為已掌握
+              </button>
+            </div>
           </div>
-
-          <button class="btn" id="detailStrokeBtn" type="button" style="width: 100%; margin-bottom:8px;">✍ 筆順動畫</button>
-
-          <button class="btn" id="detailMasterBtn" type="button" style="width: 100%;">
-            標記為已掌握
-          </button>
         </div>
       </div>
     </section>
@@ -1170,6 +1597,13 @@
         <span class="count-text" id="vocabCount"></span>
       </div>
 
+      <div class="mobile-sticky-strip" id="vocabStickyStrip">
+        <span class="strip-info" id="vocabStripInfo">全部等級</span>
+        <div class="strip-actions">
+          <button type="button" class="strip-btn" id="vocabStripShuffleBtn">🔀 洗牌</button>
+          <button type="button" class="strip-btn" data-jump-search="vocabSearch">🔍 篩選</button>
+        </div>
+      </div>
       <div class="vocab-grid" id="vocabGrid"></div>
       <div class="more-wrap"><button class="btn" id="vocabMoreBtn" type="button" style="display:none;">顯示更多</button></div>
     </section>
@@ -1204,6 +1638,12 @@
         <span class="count-text" id="grammarCount"></span>
       </div>
 
+      <div class="mobile-sticky-strip" id="grammarStickyStrip">
+        <span class="strip-info" id="grammarStripInfo">全部等級</span>
+        <div class="strip-actions">
+          <button type="button" class="strip-btn" data-jump-search="grammarSearch">🔍 篩選</button>
+        </div>
+      </div>
       <div class="grammar-grid" id="grammarGrid"></div>
       <div class="deep-list" id="grammarDeep" style="display:none;"></div>
       <div class="more-wrap"><button class="btn" id="grammarMoreBtn" type="button" style="display:none;">顯示更多</button></div>
@@ -1474,6 +1914,41 @@
       </div>
     </section>
   </main>
+
+  <div class="mobile-fab-wrap" id="mobileFabWrap">
+    <button type="button" class="mobile-fab-btn" id="mobileQuickFilterBtn">🔍 篩選</button>
+    <button type="button" class="mobile-fab-btn" id="mobileTopBtn" aria-label="返回頂部">↑ 回頂</button>
+  </div>
+
+  <nav class="mobile-bottom-bar" id="mobileBottomBar" aria-label="手機底部導航">
+    <button type="button" class="mbb-btn" data-mtab="vocab"><span class="mbb-ico">📖</span><span>詞彙</span></button>
+    <button type="button" class="mbb-btn" data-mtab="grammar"><span class="mbb-ico">📘</span><span>文法</span></button>
+    <button type="button" class="mbb-btn" data-mtab="kanji"><span class="mbb-ico">漢</span><span>漢字</span></button>
+    <button type="button" class="mbb-btn" data-mtab="books"><span class="mbb-ico">📚</span><span>教材</span></button>
+    <button type="button" class="mbb-btn active" id="mobileMoreBtn"><span class="mbb-ico">☰</span><span>更多</span></button>
+  </nav>
+
+  <!-- Mobile More Tabs Bottom Sheet -->
+  <div class="modal-backdrop mobile-sheet-backdrop" id="mobileMoreSheet">
+    <div class="mobile-sheet">
+      <div class="mobile-sheet-handle"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:16px;">全部學習功能</strong>
+        <button type="button" class="split-collapse-btn" id="mobileMoreCloseBtn" style="display:inline-flex;">關閉</button>
+      </div>
+      <div class="mobile-sheet-grid" id="mobileMoreGrid">
+        <button type="button" class="mobile-sheet-item active" data-mtab="kana"><span class="ms-ico">あ</span><span>五十音圖</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="vocab"><span class="ms-ico">📖</span><span>N5–N1 詞彙</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="grammar"><span class="ms-ico">📘</span><span>N5–N1 文法</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="verbs"><span class="ms-ico">🔤</span><span>動詞變化</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="kanji"><span class="ms-ico">漢</span><span>漢字</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="books"><span class="ms-ico">📚</span><span>教材冊</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="flashcards"><span class="ms-ico">🃏</span><span>閃卡練習</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="quiz"><span class="ms-ico">✏️</span><span>小測驗</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="progress"><span class="ms-ico">⚙️</span><span>進度離線</span></button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast"></div>
 
@@ -1880,12 +2355,22 @@
     }
 
     // Navigation
+    window.activateTabVisual = function (tab) {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + tab));
+      document.querySelectorAll("#mobileBottomBar [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
+      document.querySelectorAll("#mobileMoreGrid [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
+      const moreBtn = document.getElementById("mobileMoreBtn");
+      if (moreBtn) {
+        const directTabs = ["vocab", "grammar", "kanji", "books"];
+        moreBtn.classList.toggle("active", !directTabs.includes(tab));
+      }
+    };
+
     document.getElementById("navTabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".nav-btn");
       if (!btn) return;
-      const tab = btn.dataset.tab;
-      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + tab));
+      window.activateTabVisual(btn.dataset.tab);
     });
 
     // Install Modal
@@ -1968,10 +2453,26 @@
       document.getElementById("detailKata").textContent = item.kata;
       document.getElementById("detailTip").textContent = "發音提示：" + item.tip;
 
+      const miniCh = document.getElementById("kanaMiniChar");
+      const miniMeta = document.getElementById("kanaMiniMeta");
+      if (miniCh) miniCh.textContent = ch;
+      if (miniMeta) miniMeta.textContent = `${item.romaji} · ${item.row}（${modeName}）`;
+
       const mBtn = document.getElementById("detailMasterBtn");
       mBtn.textContent = isMastered ? "✓ 已掌握（點擊取消）" : "標記為已掌握";
       mBtn.className = isMastered ? "btn btn-success" : "btn";
     }
+
+    document.getElementById("kanaCollapseBtn")?.addEventListener("click", () => {
+      document.getElementById("kanaDetailCard")?.classList.add("collapsed");
+    });
+    document.getElementById("kanaExpandBtn")?.addEventListener("click", () => {
+      document.getElementById("kanaDetailCard")?.classList.remove("collapsed");
+    });
+    document.getElementById("kanaMiniSpeakBtn")?.addEventListener("click", () => {
+      const item = VALID_KANA.find((k) => k.id === selectedKanaId);
+      if (item) speakJP(item.hira);
+    });
 
     document.getElementById("kanaGrid").addEventListener("click", (e) => {
       const cell = e.target.closest(".kana-cell[data-kana-id]");
