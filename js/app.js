@@ -424,7 +424,7 @@
       showToast("離線狀態下部分詞庫未能載入，現顯示內建詞彙。");
     }
 
-    const q = vocabQuery.trim().toLowerCase();
+    const q = vocabQuery.trim().toLowerCase().replace(/^#/, "");
     const all = getCombinedVocab(vocabLevel);
     vocabFiltered = all.filter((v) => {
       if (vocabCat !== "all") {
@@ -437,7 +437,8 @@
         (v.kana && v.kana.toLowerCase().includes(q)) ||
         (v.romaji && v.romaji.toLowerCase().includes(q)) ||
         (v.meaning && v.meaning.toLowerCase().includes(q)) ||
-        (v.en && v.en.toLowerCase().includes(q))
+        (v.en && v.en.toLowerCase().includes(q)) ||
+        (Array.isArray(v.tags) && v.tags.some((t) => t.toLowerCase().includes(q)))
       );
     });
 
@@ -475,7 +476,6 @@
         const showNote = v.note && v.note !== "日常用語" ? v.note : "";
         const exHtml = Array.isArray(v.ex) && v.ex.length
           ? `<div class="ex-block">${v.ex
-              .slice(0, 1)
               .map(
                 (ex) =>
                   `<div class="ex-jp">${renderRuby(ex[0])}<button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex[0]))}" title="朗讀例句">🔊</button></div>` +
@@ -498,6 +498,7 @@
               ${v.en ? `<div class="vocab-en">${esc(v.en)}</div>` : ""}
               ${showNote ? `<div class="vocab-note">💡 ${esc(showNote)}</div>` : ""}
               ${exHtml}
+              ${Array.isArray(v.tags) && v.tags.length ? `<div class="vocab-tags">${v.tags.map((t) => `<button type="button" class="tag-chip" data-tag="${esc(t)}">#${esc(t)}</button>`).join(" ")}</div>` : ""}
             </div>
             <div class="vocab-actions">
               <button type="button" class="icon-btn" data-speak="${esc(cleanVocabSpeak(v))}">🔊 發音</button>
@@ -558,6 +559,15 @@
     );
   });
   document.getElementById("vocabGrid")?.addEventListener("click", (e) => {
+    const tagBtn = e.target.closest("[data-tag]");
+    if (tagBtn) {
+      const tag = tagBtn.dataset.tag;
+      const searchInput = document.getElementById("vocabSearch");
+      if (searchInput) searchInput.value = tag;
+      vocabQuery = tag;
+      refreshVocab(true);
+      return;
+    }
     const mBtn = e.target.closest("[data-master-vocab]");
     if (!mBtn) return;
     const id = mBtn.dataset.masterVocab;
@@ -1226,6 +1236,8 @@
         (!q || b.title.toLowerCase().includes(q) || (b.group && b.group.toLowerCase().includes(q))) &&
         (!booksLevelFilter || bookLevels(b).includes(booksLevelFilter))
     );
+    const titleEl = document.getElementById("booksPanelTitle");
+    if (titleEl) titleEl.textContent = `離線教材冊（${list.length} 冊）`;
     const groups = [];
     const byGroup = new Map();
     list.forEach((b) => {
