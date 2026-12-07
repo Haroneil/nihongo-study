@@ -126,6 +126,14 @@ footer{border-top:1px solid var(--border);margin-top:2rem;padding-top:1rem;font-
 .sheet-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
 .sheet-item{width:100%;text-align:left;margin:0;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-size:14px;font-weight:600}
 .sheet-item.active{border-color:var(--primary);background:var(--primary-soft);color:var(--primary);font-weight:700}
+.sheet-item .sheet-title{display:block}
+.sheet-item .sheet-sub{display:block;font-size:12px;font-weight:500;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 課文結構卡（與主程式相同規則） */
+.br-formula{background:var(--primary-soft);border:1px solid var(--primary);border-radius:10px;padding:10px 12px;font-weight:700}
+.br-tip{background:var(--warning-soft);border:1px solid var(--warning);border-left:4px solid var(--warning);border-radius:10px;padding:10px 12px}
+section.br-sec-warning{background:var(--warning-soft);border:1px solid var(--warning);border-radius:12px;padding:12px 14px}
+section.br-sec-compare{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:12px 14px}
 
 /* 手機底部列：對齊主程式 .mobile-bottom-bar（斷點 819px） */
 @media(max-width:819px){

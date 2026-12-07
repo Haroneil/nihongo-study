@@ -1085,6 +1085,38 @@
     #bookReader .br-lesson-btn .br-lesson-sub { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #bookReader .br-pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
     #bookReader .br-pager .btn { min-height: 34px; padding: 4px 14px; font-size: 13px; }
+    /* ---- 教材冊發現區（hashtag 篩選 + 情境入門卡） ---- */
+    .discovery { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
+    .discovery-title { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
+    .discovery-desc { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+    .discovery-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+    .discovery-row:last-child { margin-bottom: 0; }
+    .discovery-label { flex: 0 0 auto; min-width: 92px; padding-top: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hash-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+    .hash-chip:hover { border-color: var(--primary); }
+    .hash-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .hash-chip-count { font-size: 11px; font-weight: 500; color: var(--text-muted); }
+    .hash-chip.active .hash-chip-count { color: rgba(255, 255, 255, 0.85); }
+    .scenario-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; flex: 1; min-width: 0; }
+    .scenario-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid var(--border); background: var(--surface-soft); border-radius: 12px; padding: 10px 12px; cursor: pointer; font-family: inherit; color: var(--text); }
+    .scenario-card:hover { border-color: var(--primary); }
+    .scenario-name { font-size: 14px; font-weight: 700; }
+    .scenario-lesson { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+    .scenario-meta { font-size: 11px; font-weight: 700; color: var(--primary); }
+    /* ---- 「選教材」快速跳轉覆蓋層 ---- */
+    .br-picker-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(15, 23, 42, 0.45); display: flex; align-items: flex-end; justify-content: center; }
+    .br-picker-overlay[hidden] { display: none; }
+    .br-picker-sheet { background: var(--surface); width: 100%; max-width: 680px; max-height: 82vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px; }
+    .br-picker-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .br-picker-head h3 { margin: 0; font-size: 16px; }
+    .br-picker-sheet .input-box { width: 100%; margin: 8px 0 12px; }
+    .br-picker-list { display: flex; flex-direction: column; }
+    /* ---- 課文結構卡（由真實課文數據驅動） ---- */
+    #bookReader .br-formula { background: var(--primary-soft); border: 1px solid var(--primary); border-radius: 10px; padding: 10px 12px; font-weight: 700; }
+    #bookReader .br-tip { background: var(--warning-soft); border: 1px solid var(--warning); border-left: 4px solid var(--warning); border-radius: 10px; padding: 10px 12px; }
+    #bookReader section.br-sec-warning { background: var(--warning-soft); border: 1px solid var(--warning); border-radius: 12px; padding: 12px 14px; }
+    #bookReader section.br-sec-compare { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; }
     .quiz-type { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
     .quiz-explain { margin-top: 10px; font-size: 13px; color: var(--text-muted); text-align: center; min-height: 0; }
     .stroke-stage { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); width: 240px; height: 240px; margin: 0 auto; }

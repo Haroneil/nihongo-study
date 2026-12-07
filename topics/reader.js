@@ -31,14 +31,42 @@ async function play(text){
     window.speechSynthesis.speak(u);
   }
 }
+// Lesson-note / section classification, same data-driven rules as the main app:
+// tip = starts with 留意/注意/提示/小心/記住; formula = contains ＋, <=120 chars, no 。;
+// 易錯點 section -> warning card; 同一目的，不同場合 section -> comparison card.
+const noteClass=n=>{const t=String(n??'');if(/^(留意|注意|提示|小心|記住)/.test(t))return'br-tip';if(t.includes('＋')&&t.length<=120&&!t.includes('。'))return'br-formula';return'';};
+const sectionClass=t=>t==='易錯點'?'br-sec-warning':t==='同一目的，不同場合'?'br-sec-compare':'';
+// Short preview under a sheet item, same derivation as the main app.
+function lessonSubtitle(lesson){
+  const sections=lesson.sections||[];
+  if(topicId==='pitch'){
+    const parts=[];
+    sections.forEach(s=>{const m=/^([^・]+)・(.+)$/.exec(s.title||'');if(!m)return;const tn=(s.notes||[]).find(n=>/東京式音調/.test(n));const tm=tn?/(\d+)\s*型/.exec(tn):null;parts.push(m[1]+(tm?tm[1]:'?')+'型·'+m[2]);});
+    return parts.join(' / ');
+  }
+  if(topicId==='grammar-reference'){
+    const usage=sections.find(s=>s.title==='用法'&&(s.notes||[]).length);
+    const first=usage||sections.find(s=>(s.notes||[]).length);
+    return first?first.notes[0]:'';
+  }
+  if(topicId==='polysemy'){
+    for(const s of sections){const ex=(s.examples||[])[0];if(ex&&ex.zh)return ex.zh;}
+    return'';
+  }
+  const notes=lesson.notes||[];
+  if(notes.length)return notes[0];
+  for(const s of sections){const ex=(s.examples||[])[0];if(ex&&ex.zh)return ex.zh;}
+  if(sections.length)return sections[0].title||'';
+  return'';
+}
 function render(lesson) {
   recording?.pause();speechModule?.stopJapanese();window.speechSynthesis?.cancel();
   const target=byId('lesson');target.replaceChildren(make('h2',lesson.title));
   if(lesson.level)target.append(make('small','#'+lesson.level));
-  for(const note of lesson.notes)target.append(make('p',note));
+  for(const note of lesson.notes)target.append(make('p',note,noteClass(note)));
   for(const block of lesson.sections){
-    const group=make('section');group.append(make('h3',block.title));target.append(group);
-    for(const note of block.notes)group.append(make('p',note));
+    const group=make('section',null,sectionClass(block.title));group.append(make('h3',block.title));target.append(group);
+    for(const note of block.notes)group.append(make('p',note,noteClass(note)));
     for(const row of block.examples) {
       const fig=make('figure');const jp=make('div','','jp');jp.lang='ja';const speech=annotated(jp,row.jp);
       if(row.label)fig.append(make('small',row.label));fig.append(jp);
@@ -127,8 +155,11 @@ async function start(){
     const frag=document.createDocumentFragment();
     lessons.forEach((lesson,i)=>{
       const title=(lesson.level?'#'+lesson.level+' · ':'')+lesson.title;
-      if(q&&!title.normalize('NFKC').toLowerCase().includes(q))return;
-      const btn=make('button',title,'sheet-item'+(String(i)===curVal?' active':''));
+      const sub=lessonSubtitle(lesson);
+      if(q&&!(title+' '+sub).normalize('NFKC').toLowerCase().includes(q))return;
+      const btn=make('button',null,'sheet-item'+(String(i)===curVal?' active':''));
+      btn.append(make('span',title,'sheet-title'));
+      if(sub)btn.append(make('span',sub,'sheet-sub'));
       btn.type='button';
       btn.onclick=()=>{
         if(byId('search').value){byId('search').value='';filter();}

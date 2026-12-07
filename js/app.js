@@ -3,6 +3,9 @@
   "use strict";
 
   const APP_VER = "v3.1.0";
+  // Date-based content version shown in the progress tab (reconciled at push time).
+  // APP_VER stays the cache key and is left untouched.
+  const APP_VERSION = "2026.12.08";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -1199,6 +1202,113 @@
 
   // Effective collapsed set for this render: searching/filtering expands everything
   // so results stay visible; otherwise use the saved state, or the default.
+
+  // ---- 教材冊發現區：hashtag / 文法主題 / 情境入門 ----
+  // Hashtag definitions are derived from the catalog (title keywords / groups).
+  // Every entry matches >= 1 real book (verified 2026-12-08 against 111 books).
+  // match rules: titleIn = exact book title, titleKeys = title contains,
+  // groups = catalog group, ids = book id. Any rule matching is enough.
+  const BOOK_HASHTAGS = [
+    {
+      group: "想學乜",
+      items: [
+        { label: "#助詞", titleKeys: ["助詞"] },
+        { label: "#文法", titleKeys: ["文法"] },
+        { label: "#組句", titleKeys: ["組句", "句型", "句子結構"] },
+        { label: "#五十音", titleKeys: ["五十音"], groups: ["五十音綜合詞彙"], ids: ["kana-hiragana", "kana-katakana"] },
+        { label: "#發音", groups: ["發音與書寫"] },
+        { label: "#生字", groups: ["分類生字"] },
+        { label: "#漢字", titleKeys: ["漢字"], ids: ["kanji-readings"] },
+        { label: "#閱讀", titleKeys: ["讀解", "對話", "聆聽"] },
+        { label: "#練習", groups: ["閱讀與練習"] },
+      ],
+    },
+    {
+      group: "使用場合",
+      items: [
+        { label: "#生活", groups: ["生活口語"], titleKeys: ["生活"] },
+        { label: "#口語", titleKeys: ["口語"] },
+        { label: "#商業書寫", titleKeys: ["商業", "書寫"] },
+        { label: "#場合比較", titleKeys: ["場合", "敬語", "書面"] },
+        { label: "#交通", titleKeys: ["交通"] },
+        { label: "#買賣", titleKeys: ["買賣", "購物"] },
+        { label: "#租屋", titleKeys: ["租屋"] },
+        { label: "#行政手續", titleKeys: ["行政手續"] },
+      ],
+    },
+    {
+      group: "文法主題",
+      items: [
+        { label: "詞性與基本句", titleIn: ["名詞", "副詞", "形容詞", "動詞", "肯定句", "否定句", "疑問句", "文節", "單字", "連體詞", "基礎句子結構"] },
+        { label: "助詞・移動・時間", titleIn: ["助詞", "移動表現", "時間", "量詞", "過去", "助詞用法與場合"] },
+        { label: "比較與動詞變化", titleIn: ["比較", "動詞變化", "相近句型", "進階文法比較", "動詞活用", "助動詞"] },
+        { label: "口語・書面・敬語", titleIn: ["書面與口語", "敬語與平輩", "平語、敬語與使用場合", "短縮語與口語縮約"] },
+      ],
+    },
+  ];
+
+  // Scenario entry cards. Every target was verified against the catalog and
+  // the topic files on 2026-12-08 (topic id + lesson id + lesson title + level).
+  const BOOK_SCENARIOS = [
+    { scene: "初次見面", topic: "spoken-introductions", lesson: "spoken-meeting-intro", title: "初次見面：介紹自己並追問", level: "N5" },
+    { scene: "自我介紹", topic: "living-e887aae68891e4bb8be7b4b9", lesson: "introduce", title: "用日文講身份：我係日本人", level: "N5" },
+    { scene: "交通", topic: "spoken-transport", lesson: "spoken-transport-delay", title: "電車延誤時通知對方", level: "N3" },
+    { scene: "租屋", topic: "living-e7a79fe5b18b", lesson: "repair", title: "向管理公司報修：交代邊度漏水", level: "N4" },
+    { scene: "買賣", topic: "spoken-shopping", lesson: "spoken-shopping-size", title: "買衫：尺寸、試身與婉拒", level: "N5" },
+    { scene: "生病求助", topic: "spoken-help", lesson: "spoken-health-clinic", title: "睇醫生：講清症狀與時間", level: "N4" },
+  ];
+
+  // Active discovery hashtag label ("" = none). One active at a time; combined
+  // with the level filter and the text search.
+  let booksHashtag = "";
+
+  function bookMatchesHashtag(b, def) {
+    if (!b || !def) return false;
+    if (def.titleIn && def.titleIn.includes(b.title)) return true;
+    if (def.groups && def.groups.includes(b.group)) return true;
+    if (def.ids && def.ids.includes(b.id)) return true;
+    if (def.titleKeys && def.titleKeys.some((k) => (b.title || "").includes(k))) return true;
+    return false;
+  }
+
+  function findHashtagDef(label) {
+    for (const g of BOOK_HASHTAGS) {
+      const found = g.items.find((it) => it.label === label);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function hashtagHitCount(def) {
+    return (booksCatalog || []).filter((b) => bookMatchesHashtag(b, def)).length;
+  }
+
+  // Discovery zone shown at the top of the books tab (above the level filter).
+  function renderBooksDiscovery() {
+    const rows = BOOK_HASHTAGS.map((g) => {
+      const chips = g.items
+        .map((it) => {
+          const n = hashtagHitCount(it);
+          const active = booksHashtag === it.label;
+          return `<button type="button" class="hash-chip${active ? " active" : ""}" data-hashtag="${esc(it.label)}">${esc(it.label)} <span class="hash-chip-count">${n}</span></button>`;
+        })
+        .join("");
+      return `<div class="discovery-row"><span class="discovery-label">${esc(g.group)}</span><div class="chip-row">${chips}</div></div>`;
+    }).join("");
+    const cards = BOOK_SCENARIOS.map(
+      (sc) => `<button type="button" class="scenario-card" data-topic="${esc(sc.topic)}" data-lesson="${esc(sc.lesson)}">
+        <span class="scenario-name">${esc(sc.scene)}</span>
+        <span class="scenario-lesson">${esc(sc.title)}</span>
+        <span class="scenario-meta">#${esc(sc.level)}</span>
+      </button>`
+    ).join("");
+    return `<div class="discovery">
+      <h3 class="discovery-title">搵教材</h3>
+      <p class="discovery-desc">撳一個 hashtag 即篩書單，再撳取消；或者由生活情境開始。</p>
+      ${rows}
+      <div class="discovery-row"><span class="discovery-label">由生活情境開始</span><div class="scenario-grid">${cards}</div></div>
+    </div>`;
+  }
   function effectiveCollapsedBookGroups(groups, searching) {
     if (searching) return new Set();
     if (collapsedBookGroups) return new Set(collapsedBookGroups);
@@ -1246,10 +1356,12 @@
 
   function renderBooksCatalog(container) {
     const q = booksQuery.trim().toLowerCase();
+    const hashtagDef = booksHashtag ? findHashtagDef(booksHashtag) : null;
     const list = (booksCatalog || []).filter(
       (b) =>
         (!q || b.title.toLowerCase().includes(q) || (b.group && b.group.toLowerCase().includes(q))) &&
-        (!booksLevelFilter || bookLevels(b).includes(booksLevelFilter))
+        (!booksLevelFilter || bookLevels(b).includes(booksLevelFilter)) &&
+        (!hashtagDef || bookMatchesHashtag(b, hashtagDef))
     );
     const titleEl = document.getElementById("booksPanelTitle");
     if (titleEl) titleEl.textContent = `離線教材冊（${list.length} 冊）`;
@@ -1283,7 +1395,7 @@
         <input class="input-box" id="booksSearchInput" type="search" value="${esc(booksQuery)}" placeholder="搜尋教材冊名稱或分類（共 ${list.length} 冊）..." />
       </div>`;
 
-    const searching = Boolean(q || booksLevelFilter);
+    const searching = Boolean(q || booksLevelFilter || booksHashtag);
     const collapsedGroups = effectiveCollapsedBookGroups(groups, searching);
     const groupsHtml = groups.length
       ? groups
@@ -1317,7 +1429,18 @@
           .join("")
       : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
 
-    container.innerHTML = searchBar + groupsHtml;
+    container.innerHTML = renderBooksDiscovery() + searchBar + groupsHtml;
+    container.querySelectorAll("[data-hashtag]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        booksHashtag = booksHashtag === btn.dataset.hashtag ? "" : btn.dataset.hashtag;
+        renderBooksCatalog(container);
+      });
+    });
+    container.querySelectorAll(".scenario-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openBookInApp(btn.dataset.topic, btn.dataset.lesson);
+      });
+    });
     container.querySelectorAll(".book-group-toggle").forEach((btn) => {
       btn.addEventListener("click", () => {
         const g = btn.dataset.group;
@@ -1380,6 +1503,30 @@
   // (set when a lesson is opened; pager clicks and typing leave the page alone).
   let bookReaderSnapPage = false;
   const BOOK_READER_PAGE_SIZE = 50;
+  // 「選教材」 quick-jump sheet state (search + pagination, like the main list).
+  let bookPickerQuery = "";
+  let bookPickerPage = 0;
+
+  // Lesson-note classification, driven by real data (surveyed 2026-12-08):
+  // - tip: starts with 留意 / 注意 / 提示 / 小心 / 記住 (131 lessons, 20 books)
+  // - formula: contains ＋, <= 120 chars, no 。 (860 lessons, 37 books)
+  // There is no section titled 句子結構 / 句型 / 公式 in the data, so the
+  // formula pattern is read from the notes themselves, not section titles.
+  function bookReaderNoteClass(note) {
+    const text = String(note == null ? "" : note);
+    if (/^(留意|注意|提示|小心|記住)/.test(text)) return "br-tip";
+    if (text.includes("＋") && text.length <= 120 && !text.includes("。")) return "br-formula";
+    return "";
+  }
+
+  // Section-level structure cards, also data-driven:
+  // - 易錯點 (36 sections, 6 books) -> warning card
+  // - 同一目的，不同場合 (26 sections, 9 books) -> register-comparison card
+  function bookReaderSectionClass(title) {
+    if (title === "易錯點") return "br-sec-warning";
+    if (title === "同一目的，不同場合") return "br-sec-compare";
+    return "";
+  }
 
   // True when the Japanese text carries [reading] ruby annotations.
   function bookReaderHasRuby(input) {
@@ -1415,6 +1562,16 @@
       }
       return "";
     }
+    // Generic fallback (all other books): first lesson note, else the first
+    // example's Chinese meaning, else the first section title. Verified
+    // 2026-12-08: never empty across the 18,916 lessons in the catalog.
+    const notes = (lesson && lesson.notes) || [];
+    if (notes.length) return notes[0];
+    for (const s of sections) {
+      const ex = (s.examples || [])[0];
+      if (ex && ex.zh) return ex.zh;
+    }
+    if (sections.length) return sections[0].title || "";
     return "";
   }
 
@@ -1529,6 +1686,7 @@
         <select class="input-box" id="brSpeedSelect" aria-label="朗讀速度">${speedOptions}</select>
         <label class="check-line"><input type="checkbox" id="brReadingsToggle" checked /> 顯示假名</label>
         <button type="button" class="btn" id="brJumpBtn">↓ 跳至課文</button>
+        <button type="button" class="btn" id="brPickerBtn">選教材</button>
       </div>
       <div class="br-lesson-list" id="brLessonList"></div>
       <div id="brLesson"></div>
@@ -1536,8 +1694,122 @@
         <button type="button" class="btn" id="brPrevBtn">← 上一課</button>
         <button type="button" class="btn" id="brNextBtn">下一課 →</button>
       </div>
-      <p class="br-status" id="brStatus"></p>`;
+      <p class="br-status" id="brStatus"></p>
+      <div class="br-picker-overlay" id="brPickerOverlay" hidden>
+        <div class="br-picker-sheet" role="dialog" aria-label="選教材">
+          <div class="br-picker-head">
+            <h3>選教材</h3>
+            <button type="button" class="btn" id="brPickerClose" aria-label="關閉">✕</button>
+          </div>
+          <p class="count-text" id="brPickerCount"></p>
+          <input class="input-box" id="brPickerSearch" type="search" value="" placeholder="搜尋課題、句型或用法…" />
+          <div class="br-picker-list" id="brPickerList"></div>
+          <div class="br-pager" id="brPickerPager"></div>
+        </div>
+      </div>`;
     updateBookReadCount();
+    updateBookPickerBtn();
+  }
+
+  // Label of the 「選教材」 button: current position in the book.
+  function updateBookPickerBtn() {
+    const btn = document.getElementById("brPickerBtn");
+    if (!btn || !bookReaderTopic) return;
+    const total = bookReaderLessons.length;
+    btn.textContent = total ? `選教材 · 第 ${bookReaderIndex + 1} / 共 ${total} 課` : "選教材";
+  }
+
+  function openBookPicker() {
+    const ov = document.getElementById("brPickerOverlay");
+    if (!ov || !bookReaderTopic) return;
+    bookPickerQuery = "";
+    bookPickerPage = bookReaderIndex >= 0 ? Math.floor(bookReaderIndex / BOOK_READER_PAGE_SIZE) : 0;
+    const inp = document.getElementById("brPickerSearch");
+    if (inp) inp.value = "";
+    ov.hidden = false;
+    renderBookPickerList();
+  }
+
+  function closeBookPicker() {
+    const ov = document.getElementById("brPickerOverlay");
+    if (ov) ov.hidden = true;
+  }
+
+  // Rich lesson list inside the picker sheet (same rows as the main list,
+  // with its own search + pagination).
+  function renderBookPickerList() {
+    const listEl = document.getElementById("brPickerList");
+    const pagerEl = document.getElementById("brPickerPager");
+    const countEl = document.getElementById("brPickerCount");
+    if (!listEl || !bookReaderTopic) return;
+    const readSet = new Set(
+      state.readLessons && Array.isArray(state.readLessons[bookReaderTopic.id])
+        ? state.readLessons[bookReaderTopic.id]
+        : []
+    );
+    const filtered = bookReaderFilteredLessons(bookPickerQuery);
+    const pages = Math.max(1, Math.ceil(filtered.length / BOOK_READER_PAGE_SIZE));
+    if (bookPickerPage >= pages) bookPickerPage = pages - 1;
+    if (bookPickerPage < 0) bookPickerPage = 0;
+    const start = bookPickerPage * BOOK_READER_PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + BOOK_READER_PAGE_SIZE);
+    const frag = document.createDocumentFragment();
+    pageItems.forEach(({ lesson, i, title, sub }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "br-lesson-btn" + (i === bookReaderIndex ? " active" : "");
+      btn.dataset.lessonIdx = String(i);
+      const label = document.createElement("span");
+      label.className = "br-lesson-label";
+      const titleEl = document.createElement("span");
+      titleEl.textContent = title;
+      label.appendChild(titleEl);
+      if (sub) {
+        const subEl = document.createElement("span");
+        subEl.className = "br-lesson-sub";
+        subEl.textContent = sub;
+        label.appendChild(subEl);
+      }
+      btn.appendChild(label);
+      if (readSet.has(lesson.id)) {
+        const mark = document.createElement("span");
+        mark.className = "br-read";
+        mark.textContent = "✓ 已讀";
+        btn.appendChild(mark);
+      }
+      frag.appendChild(btn);
+    });
+    listEl.replaceChildren(frag);
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "card";
+      empty.style.cssText = "color:var(--text-muted); text-align:center;";
+      empty.textContent = "找不到相符的課堂。";
+      listEl.appendChild(empty);
+    }
+    if (countEl) {
+      countEl.textContent =
+        `共 ${filtered.length} 項` + (pages > 1 ? ` · 第 ${bookPickerPage + 1} / ${pages} 頁` : "");
+    }
+    if (pagerEl) {
+      pagerEl.replaceChildren();
+      if (pages > 1) {
+        const prev = document.createElement("button");
+        prev.type = "button";
+        prev.className = "btn br-page-btn";
+        prev.textContent = "← 上一頁";
+        prev.dataset.pickerPage = String(bookPickerPage - 1);
+        prev.disabled = bookPickerPage <= 0;
+        pagerEl.appendChild(prev);
+        const next = document.createElement("button");
+        next.type = "button";
+        next.className = "btn br-page-btn";
+        next.textContent = "下一頁 →";
+        next.dataset.pickerPage = String(bookPickerPage + 1);
+        next.disabled = bookPickerPage >= pages - 1;
+        pagerEl.appendChild(next);
+      }
+    }
   }
 
   function updateBookReadCount() {
@@ -1545,6 +1817,21 @@
     if (!el || !bookReaderTopic) return;
     const total = bookReaderLessons.length;
     el.textContent = total ? `已讀 ${bookReadCount(bookReaderTopic.id)}/${total} 課` : "";
+  }
+
+  // Filter first (search matches title + subtitle), then paginate the result.
+  // Shared by the lesson list and the 「選教材」 quick-jump sheet.
+  function bookReaderFilteredLessons(query) {
+    const q = String(query || "").trim().normalize("NFKC").toLowerCase();
+    const filtered = [];
+    bookReaderLessons.forEach((lesson, i) => {
+      const title = (lesson.level ? "#" + lesson.level + " · " : "") + lesson.title;
+      const sub = bookReaderLessonSubtitle(lesson);
+      const hay = (title + " " + sub).normalize("NFKC").toLowerCase();
+      if (q && !hay.includes(q)) return;
+      filtered.push({ lesson, i, title, sub });
+    });
+    return filtered;
   }
 
   function renderBookLessonList() {
@@ -1556,15 +1843,7 @@
         ? state.readLessons[bookReaderTopic.id]
         : []
     );
-    // Filter first (search matches title + subtitle), then paginate the result.
-    const filtered = [];
-    bookReaderLessons.forEach((lesson, i) => {
-      const title = (lesson.level ? "#" + lesson.level + " · " : "") + lesson.title;
-      const sub = bookReaderLessonSubtitle(lesson);
-      const hay = (title + " " + sub).normalize("NFKC").toLowerCase();
-      if (q && !hay.includes(q)) return;
-      filtered.push({ lesson, i, title, sub });
-    });
+    const filtered = bookReaderFilteredLessons(bookReaderQuery);
     const pages = Math.max(1, Math.ceil(filtered.length / BOOK_READER_PAGE_SIZE));
     if (bookReaderSnapPage && bookReaderIndex >= 0) {
       const pos = filtered.findIndex((f) => f.i === bookReaderIndex);
@@ -1646,12 +1925,19 @@
     if (lesson.level) html += `<small>#${esc(lesson.level)}</small>`;
     if ((lesson.notes || []).length) {
       html += `<section class="br-notes"><h3>要點</h3>`;
-      (lesson.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
+      (lesson.notes || []).forEach((note) => {
+        const cls = bookReaderNoteClass(note);
+        html += cls ? `<p class="${cls}">${esc(note)}</p>` : `<p>${esc(note)}</p>`;
+      });
       html += `</section>`;
     }
     (lesson.sections || []).forEach((block) => {
-      html += `<section><h3>${esc(block.title)}</h3>`;
-      (block.notes || []).forEach((note) => { html += `<p>${esc(note)}</p>`; });
+      const secCls = bookReaderSectionClass(block.title);
+      html += secCls ? `<section class="${secCls}"><h3>${esc(block.title)}</h3>` : `<section><h3>${esc(block.title)}</h3>`;
+      (block.notes || []).forEach((note) => {
+        const cls = bookReaderNoteClass(note);
+        html += cls ? `<p class="${cls}">${esc(note)}</p>` : `<p>${esc(note)}</p>`;
+      });
       (block.examples || []).forEach((row) => {
         const spoken = bookReaderSpoken(row.jp);
         const exIdx = bookReaderExamples.length;
@@ -1747,6 +2033,7 @@
     bookReaderSnapPage = true;
     renderBookLessonList();
     updateBookReadCount();
+    updateBookPickerBtn();
     updateBookHash();
     if (scrollTop) {
       // Land on the lesson itself, not the top of the (possibly very long) list.
@@ -1793,6 +2080,8 @@
     bookReaderIndex = -1;
     bookReaderQuery = "";
     bookReaderPage = 0;
+    bookPickerQuery = "";
+    bookPickerPage = 0;
     if (currentActiveTab !== "books") switchToTab("books", false);
     const listEl = document.getElementById("booksList");
     const readerEl = document.getElementById("bookReader");
@@ -1856,15 +2145,29 @@
       }
       return;
     }
+    if (e.target.closest("#brPickerBtn")) {
+      openBookPicker();
+      return;
+    }
+    if (e.target.closest("#brPickerClose") || e.target.id === "brPickerOverlay") {
+      closeBookPicker();
+      return;
+    }
     const pageBtn = e.target.closest(".br-page-btn");
     if (pageBtn && !pageBtn.disabled) {
-      bookReaderPage = Number(pageBtn.dataset.page) || 0;
-      renderBookLessonList();
+      if (pageBtn.dataset.pickerPage !== undefined) {
+        bookPickerPage = Number(pageBtn.dataset.pickerPage) || 0;
+        renderBookPickerList();
+      } else {
+        bookReaderPage = Number(pageBtn.dataset.page) || 0;
+        renderBookLessonList();
+      }
       return;
     }
     const lessonBtn = e.target.closest(".br-lesson-btn");
     if (lessonBtn) {
       showBookLesson(Number(lessonBtn.dataset.lessonIdx), true);
+      if (lessonBtn.closest("#brPickerOverlay")) closeBookPicker();
       return;
     }
     const listenBtn = e.target.closest(".br-listen-btn");
@@ -1891,6 +2194,10 @@
       bookReaderQuery = e.target.value;
       bookReaderPage = 0;
       renderBookLessonList();
+    } else if (e.target && e.target.id === "brPickerSearch") {
+      bookPickerQuery = e.target.value;
+      bookPickerPage = 0;
+      renderBookPickerList();
     }
   });
 
@@ -2531,7 +2838,7 @@
     const box = document.getElementById("packList");
     if (!box) return;
     const verEl = document.getElementById("appVersion");
-    if (verEl) verEl.textContent = `應用程式版本：${APP_VER}`;
+    if (verEl) verEl.textContent = `應用程式版本：${APP_VERSION}（${APP_VER}）· 學習資料保存在這部裝置。`;
 
     if (!("caches" in window)) {
       box.innerHTML = '<div style="font-size:13px; color:var(--text-muted);">目前以本機 file:// 或無 Cache API 環境開啟；部署至 HTTPS 或 localhost 後即可管理離線資料包快取。</div>';
