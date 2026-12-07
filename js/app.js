@@ -308,7 +308,7 @@
   }
 
   document.getElementById("detailStrokeBtn")?.addEventListener("click", () => {
-    const item = VALID_KANA.find((k) => k.id === selectedKanaId) || VALID_KANA[0];
+    const item = ALL_KANA.find((k) => k.id === selectedKanaId) || ALL_KANA[0];
     if (item) openStrokeModal(item);
   });
   strokeChars?.addEventListener("click", async (e) => {
@@ -1737,10 +1737,10 @@
     let pool = [];
     if (fcDeck === "hiragana") {
       const mas = new Set(state.masteredHira);
-      pool = VALID_KANA.filter((k) => !onlyNew || !mas.has(k.id));
+      pool = ALL_KANA.filter((k) => !onlyNew || !mas.has(k.id));
     } else if (fcDeck === "katakana") {
       const mas = new Set(state.masteredKata);
-      pool = VALID_KANA.filter((k) => !onlyNew || !mas.has(k.id));
+      pool = ALL_KANA.filter((k) => !onlyNew || !mas.has(k.id));
     } else if (fcDeck === "vocab") {
       try { await ensureVocab(fcLevel); } catch (e) {}
       const mas = new Set(state.masteredVocab);
@@ -1933,10 +1933,10 @@
 
     let qs = [];
     if (quizMode === "hiragana" || quizMode === "katakana") {
-      const picks = shuffle(VALID_KANA).slice(0, 10);
+      const picks = shuffle(ALL_KANA).slice(0, 10);
       qs = picks.map((k) => {
         const ch = quizMode === "hiragana" ? k.hira : k.kata;
-        const distractors = shuffle(VALID_KANA.filter((x) => x.id !== k.id))
+        const distractors = shuffle(ALL_KANA.filter((x) => x.id !== k.id))
           .slice(0, 3)
           .map((x) => `${x.romaji}（${quizMode === "hiragana" ? x.kata : x.hira}）`);
         const ans = `${k.romaji}（${quizMode === "hiragana" ? k.kata : k.hira}）`;
