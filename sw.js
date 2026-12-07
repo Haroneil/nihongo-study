@@ -82,19 +82,39 @@ self.addEventListener("fetch", (e) => {
   const isPack = path.includes("/speech/") || path.includes("/topics/");
 
   if (isPack) {
-    // Cache-first for large optional packs (speech & topic books, including reader.html?topic=...)
+    // Speech audio rarely changes: keep pure cache-first so playback never re-downloads.
+    if (path.includes("/speech/")) {
+      e.respondWith(
+        matchAny(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_PACKS).then((c) => c.put(req, copy));
+            }
+            return res;
+          });
+        })
+      );
+      return;
+    }
+    // Topic books, catalog and reader shell: stale-while-revalidate, so that
+    // reader/topic updates reach installed users on their next visit instead
+    // of being stuck behind the pack cache forever (the old code returned the
+    // cached copy and never re-fetched, so even a hard reload showed stale files).
     e.respondWith(
-      matchAny(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            const key = path.endsWith("/reader.html") ? new URL("./topics/reader.html", self.registration.scope).href : req;
-            caches.open(CACHE_PACKS).then((c) => c.put(key, copy));
-          }
-          return res;
-        });
-      })
+      caches.open(CACHE_PACKS).then((cache) =>
+        matchAny(req).then((cached) => {
+          const key = path.endsWith("/reader.html") ? new URL("./topics/reader.html", self.registration.scope).href : req;
+          const fetched = fetch(req)
+            .then((res) => {
+              if (res && res.ok) cache.put(key, res.clone()).catch(() => {});
+              return res;
+            })
+            .catch(() => cached);
+          return cached || fetched;
+        })
+      )
     );
     return;
   }
