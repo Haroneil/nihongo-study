@@ -1496,10 +1496,15 @@
     <section class="tab-panel active" id="tab-kana">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">五十音圖（清音 46 音）</h2>
+          <h2 class="panel-title" id="kanaTitle">五十音圖（清音 46 音）</h2>
           <p class="panel-desc">點擊假名即可發音及查看平假名／片假名對照，並標記已掌握。</p>
         </div>
         <div class="toolbar">
+          <div class="segmented" id="kanaSectionSwitch">
+            <button class="seg-btn active" data-section="seion">清音</button>
+            <button class="seg-btn" data-section="dakuten">濁音・半濁音</button>
+            <button class="seg-btn" data-section="youon">拗音</button>
+          </div>
           <div class="segmented" id="kanaModeSwitch">
             <button class="seg-btn active" data-mode="hiragana">平假名</button>
             <button class="seg-btn" data-mode="katakana">片假名</button>
@@ -1825,12 +1830,12 @@
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-label">平假名已掌握</div>
-          <div class="stat-value" id="statHira">0 / 46</div>
+          <div class="stat-value" id="statHira">0 / 107</div>
           <div class="progress-track"><div class="progress-fill" id="barHira" style="width:0%"></div></div>
         </div>
         <div class="stat-card">
           <div class="stat-label">片假名已掌握</div>
-          <div class="stat-value" id="statKata">0 / 46</div>
+          <div class="stat-value" id="statKata">0 / 107</div>
           <div class="progress-track"><div class="progress-fill" id="barKata" style="width:0%; background:var(--accent);"></div></div>
         </div>
         <div class="stat-card">
@@ -2097,7 +2102,107 @@
       { id: "wo", hira: "を", kata: "ヲ", romaji: "wo (o)", row: "わ行", tip: "現代日語通常讀作 o，主要用作賓語助詞。" }
     ];
 
+    const DAKUTEN_DATA = [
+      { id: "ga", hira: "が", kata: "ガ", romaji: "ga", row: "が行", tip: "g + a，濁音，發音時聲帶震動，像「加」嘅濁音。" },
+      { id: "gi", hira: "ぎ", kata: "ギ", romaji: "gi", row: "が行", tip: "g + i，濁音，像英語 'geese' 開頭嘅濁音。" },
+      { id: "gu", hira: "ぐ", kata: "グ", romaji: "gu", row: "が行", tip: "g + u，濁音，輕聲發出「姑」嘅濁音。" },
+      { id: "ge", hira: "げ", kata: "ゲ", romaji: "ge", row: "が行", tip: "g + e，濁音，像英語 'get' 開頭嘅濁音。" },
+      { id: "go", hira: "ご", kata: "ゴ", romaji: "go", row: "が行", tip: "g + o，濁音，短促嘅「哥」音。" },
+
+      { id: "za", hira: "ざ", kata: "ザ", romaji: "za", row: "ざ行", tip: "z + a，濁音，像英語 'zoo' 開頭嘅濁音。" },
+      { id: "ji", hira: "じ", kata: "ジ", romaji: "ji", row: "ざ行", tip: "特別注意：讀作 ji，係「し」嘅濁音，唔好讀成 zi。" },
+      { id: "zu", hira: "ず", kata: "ズ", romaji: "zu", row: "ざ行", tip: "z + u，濁音，類似「祖」嘅濁音。" },
+      { id: "ze", hira: "ぜ", kata: "ゼ", romaji: "ze", row: "ざ行", tip: "z + e，濁音，像英語 'zen' 嘅濁音。" },
+      { id: "zo", hira: "ぞ", kata: "ゾ", romaji: "zo", row: "ざ行", tip: "z + o，濁音，短促嘅「佐」音。" },
+
+      { id: "da", hira: "だ", kata: "ダ", romaji: "da", row: "だ行", tip: "d + a，濁音，像「打」嘅濁音。" },
+      { id: "dji", hira: "ぢ", kata: "ヂ", romaji: "ji", row: "だ行", tip: "特別注意：現代日語讀音同「じ」完全相同，極少單獨使用。" },
+      { id: "dzu", hira: "づ", kata: "ヅ", romaji: "zu", row: "だ行", tip: "特別注意：現代日語讀音同「ず」完全相同，多數出現喺複合詞入面。" },
+      { id: "de", hira: "で", kata: "デ", romaji: "de", row: "だ行", tip: "d + e，濁音，像英語 'day' 開頭嘅濁音。" },
+      { id: "do", hira: "ど", kata: "ド", romaji: "do", row: "だ行", tip: "d + o，濁音，短促嘅「度」音。" },
+
+      { id: "ba", hira: "ば", kata: "バ", romaji: "ba", row: "ば行", tip: "b + a，濁音，雙唇閉合再打開，像「爸」。" },
+      { id: "bi", hira: "び", kata: "ビ", romaji: "bi", row: "ば行", tip: "b + i，濁音，像英語 'bee' 嘅濁音。" },
+      { id: "bu", hira: "ぶ", kata: "ブ", romaji: "bu", row: "ば行", tip: "b + u，濁音，輕柔嘅「布」音。" },
+      { id: "be", hira: "べ", kata: "ベ", romaji: "be", row: "ば行", tip: "b + e，濁音，像英語 'bed' 開頭嘅濁音。" },
+      { id: "bo", hira: "ぼ", kata: "ボ", romaji: "bo", row: "ば行", tip: "b + o，濁音，像英語 'bow' 嘅濁音。" },
+
+      { id: "pa", hira: "ぱ", kata: "パ", romaji: "pa", row: "ぱ行", tip: "p + a，半濁音，送氣清晰，像「怕」。" },
+      { id: "pi", hira: "ぴ", kata: "ピ", romaji: "pi", row: "ぱ行", tip: "p + i，半濁音，像英語 'pea' 嘅短音。" },
+      { id: "pu", hira: "ぷ", kata: "プ", romaji: "pu", row: "ぱ行", tip: "p + u，半濁音，輕聲發出「撲」嘅短音。" },
+      { id: "pe", hira: "ぺ", kata: "ペ", romaji: "pe", row: "ぱ行", tip: "p + e，半濁音，像英語 'pen' 開頭嘅短音。" },
+      { id: "po", hira: "ぽ", kata: "ポ", romaji: "po", row: "ぱ行", tip: "p + o，半濁音，短促嘅「破」音。" }
+    ];
+
+    const YOUON_DATA = [
+      { id: "kya", hira: "きゃ", kata: "キャ", romaji: "kya", row: "きゃ行", tip: "ki + ya 縮合，讀作一個音節，細「ゃ」唔好分開讀。" },
+      { id: "kyu", hira: "きゅ", kata: "キュ", romaji: "kyu", row: "きゃ行", tip: "ki + yu 縮合，讀作一個音節。" },
+      { id: "kyo", hira: "きょ", kata: "キョ", romaji: "kyo", row: "きゃ行", tip: "ki + yo 縮合，讀作一個音節，像「京都」嘅 kyo。" },
+      null, null,
+
+      { id: "sha", hira: "しゃ", kata: "シャ", romaji: "sha", row: "しゃ行", tip: "shi + ya 縮合，讀作一個音節，像英語 'shy'。" },
+      { id: "shu", hira: "しゅ", kata: "シュ", romaji: "shu", row: "しゃ行", tip: "shi + yu 縮合，讀作一個音節。" },
+      { id: "sho", hira: "しょ", kata: "ショ", romaji: "sho", row: "しゃ行", tip: "shi + yo 縮合，讀作一個音節，像英語 'show'。" },
+      null, null,
+
+      { id: "cha", hira: "ちゃ", kata: "チャ", romaji: "cha", row: "ちゃ行", tip: "chi + ya 縮合，讀作一個音節，像英語 'cha'。" },
+      { id: "chu", hira: "ちゅ", kata: "チュ", romaji: "chu", row: "ちゃ行", tip: "chi + yu 縮合，讀作一個音節，像英語 'chew'。" },
+      { id: "cho", hira: "ちょ", kata: "チョ", romaji: "cho", row: "ちゃ行", tip: "chi + yo 縮合，讀作一個音節，像英語 'choke' 開頭。" },
+      null, null,
+
+      { id: "nya", hira: "にゃ", kata: "ニャ", romaji: "nya", row: "にゃ行", tip: "ni + ya 縮合，讀作一個音節。" },
+      { id: "nyu", hira: "にゅ", kata: "ニュ", romaji: "nyu", row: "にゃ行", tip: "ni + yu 縮合，讀作一個音節。" },
+      { id: "nyo", hira: "にょ", kata: "ニョ", romaji: "nyo", row: "にゃ行", tip: "ni + yo 縮合，讀作一個音節。" },
+      null, null,
+
+      { id: "hya", hira: "ひゃ", kata: "ヒャ", romaji: "hya", row: "ひゃ行", tip: "hi + ya 縮合，讀作一個音節。" },
+      { id: "hyu", hira: "ひゅ", kata: "ヒュ", romaji: "hyu", row: "ひゃ行", tip: "hi + yu 縮合，讀作一個音節。" },
+      { id: "hyo", hira: "ひょ", kata: "ヒョ", romaji: "hyo", row: "ひゃ行", tip: "hi + yo 縮合，讀作一個音節。" },
+      null, null,
+
+      { id: "mya", hira: "みゃ", kata: "ミャ", romaji: "mya", row: "みゃ行", tip: "mi + ya 縮合，讀作一個音節。" },
+      { id: "myu", hira: "みゅ", kata: "ミュ", romaji: "myu", row: "みゃ行", tip: "mi + yu 縮合，讀作一個音節。" },
+      { id: "myo", hira: "みょ", kata: "ミョ", romaji: "myo", row: "みゃ行", tip: "mi + yo 縮合，讀作一個音節。" },
+      null, null,
+
+      { id: "rya", hira: "りゃ", kata: "リャ", romaji: "rya", row: "りゃ行", tip: "ri + ya 縮合，讀作一個音節。" },
+      { id: "ryu", hira: "りゅ", kata: "リュ", romaji: "ryu", row: "りゃ行", tip: "ri + yu 縮合，讀作一個音節，像「龍」嘅日語發音。" },
+      { id: "ryo", hira: "りょ", kata: "リョ", romaji: "ryo", row: "りゃ行", tip: "ri + yo 縮合，讀作一個音節，像「旅行」嘅 ryo。" },
+      null, null,
+
+      { id: "gya", hira: "ぎゃ", kata: "ギャ", romaji: "gya", row: "ぎゃ行", tip: "gi + ya 縮合，濁音，讀作一個音節。" },
+      { id: "gyu", hira: "ぎゅ", kata: "ギュ", romaji: "gyu", row: "ぎゃ行", tip: "gi + yu 縮合，濁音，讀作一個音節，像「牛」嘅日語發音。" },
+      { id: "gyo", hira: "ぎょ", kata: "ギョ", romaji: "gyo", row: "ぎゃ行", tip: "gi + yo 縮合，濁音，讀作一個音節。" },
+      null, null,
+
+      { id: "ja", hira: "じゃ", kata: "ジャ", romaji: "ja", row: "じゃ行", tip: "ji + ya 縮合，濁音，讀作一個音節，像英語 'jar'。" },
+      { id: "ju", hira: "じゅ", kata: "ジュ", romaji: "ju", row: "じゃ行", tip: "ji + yu 縮合，濁音，讀作一個音節，像英語 'jew'。" },
+      { id: "jo", hira: "じょ", kata: "ジョ", romaji: "jo", row: "じゃ行", tip: "ji + yo 縮合，濁音，讀作一個音節，像英語 'jaw'。" },
+      null, null,
+
+      { id: "dja", hira: "ぢゃ", kata: "ヂャ", romaji: "ja", row: "ぢゃ行", tip: "特別注意：讀音同「じゃ」相同，現代日語極少使用。" },
+      { id: "dju", hira: "ぢゅ", kata: "ヂュ", romaji: "ju", row: "ぢゃ行", tip: "特別注意：讀音同「じゅ」相同，現代日語極少使用。" },
+      { id: "djo", hira: "ぢょ", kata: "ヂョ", romaji: "jo", row: "ぢゃ行", tip: "特別注意：讀音同「じょ」相同，現代日語極少使用。" },
+      null, null,
+
+      { id: "bya", hira: "びゃ", kata: "ビャ", romaji: "bya", row: "びゃ行", tip: "bi + ya 縮合，濁音，讀作一個音節。" },
+      { id: "byu", hira: "びゅ", kata: "ビュ", romaji: "byu", row: "びゃ行", tip: "bi + yu 縮合，濁音，讀作一個音節。" },
+      { id: "byo", hira: "びょ", kata: "ビョ", romaji: "byo", row: "びゃ行", tip: "bi + yo 縮合，濁音，讀作一個音節，像「秒」嘅日語發音。" },
+      null, null,
+
+      { id: "pya", hira: "ぴゃ", kata: "ピャ", romaji: "pya", row: "ぴゃ行", tip: "pi + ya 縮合，半濁音，讀作一個音節。" },
+      { id: "pyu", hira: "ぴゅ", kata: "ピュ", romaji: "pyu", row: "ぴゃ行", tip: "pi + yu 縮合，半濁音，讀作一個音節。" },
+      { id: "pyo", hira: "ぴょ", kata: "ピョ", romaji: "pyo", row: "ぴゃ行", tip: "pi + yo 縮合，半濁音，讀作一個音節。" },
+      null, null
+    ];
+
     const VALID_KANA = KANA_DATA.filter(Boolean);
+    const ALL_KANA = [...KANA_DATA, ...DAKUTEN_DATA, ...YOUON_DATA].filter(Boolean);
+    const KANA_SECTIONS = {
+      seion: { title: "五十音圖（清音 46 音）", data: KANA_DATA },
+      dakuten: { title: "五十音圖（濁音・半濁音 25 音）", data: DAKUTEN_DATA },
+      youon: { title: "五十音圖（拗音 36 音）", data: YOUON_DATA }
+    };
 
     const VOCAB_DATA = [
       // N5 (28 items)
@@ -2258,6 +2363,7 @@
 
     let state = loadState();
     let kanaMode = "hiragana";
+    let kanaSection = "seion";
     let selectedKanaId = "a";
     let vocabLevel = "ALL";
     let vocabCat = "all";
@@ -2423,7 +2529,10 @@
     function renderKanaGrid() {
       const grid = document.getElementById("kanaGrid");
       const masteredSet = new Set(kanaMode === "hiragana" ? state.masteredHira : state.masteredKata);
-      grid.innerHTML = KANA_DATA.map((item) => {
+      const section = KANA_SECTIONS[kanaSection] || KANA_SECTIONS.seion;
+      const titleEl = document.getElementById("kanaTitle");
+      if (titleEl) titleEl.textContent = section.title;
+      grid.innerHTML = section.data.map((item) => {
         if (!item) return '<div class="kana-cell empty"></div>';
         const ch = kanaMode === "hiragana" ? item.hira : item.kata;
         const isSel = item.id === selectedKanaId ? "selected" : "";
@@ -2439,7 +2548,8 @@
     }
 
     function renderKanaDetail() {
-      const item = VALID_KANA.find((k) => k.id === selectedKanaId) || VALID_KANA[0];
+      const sectionData = (KANA_SECTIONS[kanaSection] || KANA_SECTIONS.seion).data;
+      const item = ALL_KANA.find((k) => k.id === selectedKanaId) || sectionData.find(Boolean);
       const ch = kanaMode === "hiragana" ? item.hira : item.kata;
       const modeName = kanaMode === "hiragana" ? "平假名" : "片假名";
       const list = kanaMode === "hiragana" ? state.masteredHira : state.masteredKata;
@@ -2469,7 +2579,7 @@
       document.getElementById("kanaDetailCard")?.classList.remove("collapsed");
     });
     document.getElementById("kanaMiniSpeakBtn")?.addEventListener("click", () => {
-      const item = VALID_KANA.find((k) => k.id === selectedKanaId);
+      const item = ALL_KANA.find((k) => k.id === selectedKanaId);
       if (item) speakJP(item.hira);
     });
 
@@ -2477,7 +2587,7 @@
       const cell = e.target.closest(".kana-cell[data-kana-id]");
       if (!cell) return;
       selectedKanaId = cell.dataset.kanaId;
-      const item = VALID_KANA.find((k) => k.id === selectedKanaId);
+      const item = ALL_KANA.find((k) => k.id === selectedKanaId);
       if (item) speakJP(item.hira);
       renderKanaGrid();
     });
@@ -2490,8 +2600,18 @@
       renderKanaGrid();
     });
 
+    document.getElementById("kanaSectionSwitch").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      kanaSection = btn.dataset.section;
+      document.querySelectorAll("#kanaSectionSwitch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      const first = (KANA_SECTIONS[kanaSection] || KANA_SECTIONS.seion).data.find(Boolean);
+      if (first) selectedKanaId = first.id;
+      renderKanaGrid();
+    });
+
     document.getElementById("detailSpeakBtn").addEventListener("click", () => {
-      const item = VALID_KANA.find((k) => k.id === selectedKanaId);
+      const item = ALL_KANA.find((k) => k.id === selectedKanaId);
       if (item) speakJP(item.hira);
     });
 

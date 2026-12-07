@@ -1726,8 +1726,8 @@
       if (bEl) bEl.style.width = `${total > 0 ? Math.min(100, (done / total) * 100).toFixed(1) : 0}%`;
     };
 
-    setBar("statHira", "barHira", hiraCount, 46);
-    setBar("statKata", "barKata", kataCount, 46);
+    setBar("statHira", "barHira", hiraCount, 107);
+    setBar("statKata", "barKata", kataCount, 107);
     setBar("statVocab", "barVocab", vocabMasCount, totalVocab);
     setBar("statGrammar", "barGrammar", gramMasCount, totalGrammar);
 
