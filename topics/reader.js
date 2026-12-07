@@ -43,7 +43,7 @@ function render(lesson) {
       if(row.label)fig.append(make('small',row.label));fig.append(jp);
       if(row.reading&&row.reading!==row.jp)fig.append(make('small',row.reading,'kana'));
       if(row.zh)fig.append(make('p',row.zh));if(row.note)fig.append(make('small',row.note));
-      const listen=make('button',row.audio?'聽音調示範':'朗讀');
+      const listen=make('button',row.audio?'聽音調示範':'朗讀','listen-btn');
       listen.onclick=()=>{
         recording?.pause();
         if(!row.audio){void play(row.reading||speech);return;}
@@ -66,7 +66,7 @@ function render(lesson) {
     const box=make('section');box.append(make('h3','選擇答案'));
     const stem=make('p');annotated(stem,q.prompt);box.append(stem);
     const result=make('p','','feedback');result.setAttribute('role','status');
-    q.choices.forEach((c,i)=>{const option=make('button');annotated(option,c);option.onclick=()=>{result.textContent=(i===q.answer?'答啱。':'再試一次。')+(q.feedback?.[i]||q.explanation||'');};box.append(option);});
+    q.choices.forEach((c,i)=>{const option=make('button','','quiz-opt');annotated(option,c);option.onclick=()=>{const ok=i===q.answer;box.querySelectorAll('button').forEach(b=>b.classList.remove('correct','wrong'));option.classList.add(ok?'correct':'wrong');result.classList.toggle('correct',ok);result.classList.toggle('wrong',!ok);result.textContent=(ok?'答啱。':'再試一次。')+(q.feedback?.[i]||q.explanation||'');};box.append(option);});
     box.append(result);target.append(box);
   }
 }
