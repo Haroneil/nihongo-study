@@ -1089,10 +1089,11 @@
        show it only when furigana is switched off (then it is the only reading). */
     #bookReader .kana-redundant { display: none; }
     #bookReader.hide-readings .kana-redundant { display: block; }
-    /* 遮住練習：遮住例句卡嘅假名行 + 中文行，撳一下逐卡顯示；關閉即全部恢復。
-       日文行（連 ruby）保持可見；「顯示假名」關閉時，假名行本身就係唯一讀音，
-       遮住規則照樣適用，唔會出現重複佔位。 */
+    /* 遮住練習：遮住例句卡嘅假名行 + 中文行 + 日文行嘅 ruby 讀音，撳一下逐卡顯示；關閉即全部恢復。
+       有 ruby 嘅例句本身唔顯示假名行，唔遮 ruby 的話讀音一路睇到，練習就無意義；
+       ruby 用 visibility:hidden（留返位置，唔會跳版面）。「顯示假名」關閉時 ruby 本身已隱藏，無衝突。 */
     #bookReader.hide-practice figure { cursor: pointer; }
+    #bookReader.hide-practice figure:not(.revealed) rt { visibility: hidden; }
     #bookReader.hide-practice figure:not(.revealed) .kana,
     #bookReader.hide-practice figure:not(.revealed) > p {
       color: transparent;
