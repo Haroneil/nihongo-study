@@ -1692,6 +1692,9 @@
   // When true, renderBookLessonList jumps to the page holding the current lesson
   // (set when a lesson is opened; pager clicks and typing leave the page alone).
   let bookReaderSnapPage = false;
+  // 課堂列表下拉選單：預設收起（開書直接見課文）；撳標題列開合，撳一課自動收起。
+  // 書內搜尋有字嗰陣展開顯示結果，清除搜尋後返去收起。
+  let bookReaderListOpen = false;
   const BOOK_READER_PAGE_SIZE = 50;
   // 「選教材」 quick-jump sheet state (search + pagination, like the main list).
   let bookPickerQuery = "";
@@ -1872,6 +1875,8 @@
     if (!el || !bookReaderTopic) return;
     // The shell re-renders the toolbar, so the 遮住練習 checkbox starts
     // unchecked: keep the mode flag in sync instead of leaving a stale class.
+    // 課堂列表預設收起：開書直接見課文。
+    bookReaderListOpen = false;
     bookReaderHidePractice = false;
     el.classList.remove("hide-practice");
     const speeds = [0.5, 0.8, 1, 1.5];
@@ -1895,7 +1900,12 @@
         <button type="button" class="btn" id="brJumpBtn">↓ 跳至課文</button>
         <button type="button" class="btn" id="brPickerBtn">選教材</button>
       </div>
-      <div class="br-lesson-list" id="brLessonList"></div>
+      <div class="br-lesson-dropdown" id="brLessonDropdown">
+        <button type="button" class="br-lesson-toggle" id="brLessonToggle" aria-expanded="false">課堂</button>
+        <div class="br-lesson-panel" id="brLessonPanel" hidden>
+          <div class="br-lesson-list" id="brLessonList"></div>
+        </div>
+      </div>
       <div id="brLesson"></div>
       <div class="br-nav">
         <button type="button" class="btn" id="brPrevBtn">← 上一課</button>
@@ -1916,6 +1926,24 @@
       </div>`;
     updateBookReadCount();
     updateBookPickerBtn();
+    updateBookLessonToggle();
+  }
+
+  // 課堂列表下拉標題：顯示而家睇緊邊課（第 N / 共 M 課 — 課名），開合狀態跟 panel。
+  function updateBookLessonToggle() {
+    const dropdown = document.getElementById("brLessonDropdown");
+    const btn = document.getElementById("brLessonToggle");
+    const panel = document.getElementById("brLessonPanel");
+    if (!btn || !bookReaderTopic) return;
+    const total = bookReaderLessons.length;
+    const lesson = total && bookReaderIndex >= 0 ? bookReaderLessons[bookReaderIndex] : null;
+    const arrow = bookReaderListOpen ? "▾" : "▸";
+    btn.textContent = lesson
+      ? `${arrow} 課堂 · 第 ${bookReaderIndex + 1} / 共 ${total} 課 — ${lesson.title}`
+      : total ? `${arrow} 課堂 · 共 ${total} 課` : `${arrow} 課堂`;
+    btn.setAttribute("aria-expanded", bookReaderListOpen ? "true" : "false");
+    if (dropdown) dropdown.classList.toggle("open", bookReaderListOpen);
+    if (panel) panel.hidden = !bookReaderListOpen;
   }
 
   // Label of the 「選教材」 button: current position in the book.
@@ -2241,6 +2269,7 @@
     renderBookLessonList();
     updateBookReadCount();
     updateBookPickerBtn();
+    updateBookLessonToggle();
     updateBookHash();
     if (scrollTop) {
       // Land on the lesson itself, not the top of the (possibly very long) list.
@@ -2356,6 +2385,12 @@
       openBookPicker();
       return;
     }
+    if (e.target.closest("#brLessonToggle")) {
+      bookReaderListOpen = !bookReaderListOpen;
+      if (bookReaderListOpen) renderBookLessonList();
+      updateBookLessonToggle();
+      return;
+    }
     if (e.target.closest("#brPickerClose") || e.target.id === "brPickerOverlay") {
       closeBookPicker();
       return;
@@ -2373,8 +2408,11 @@
     }
     const lessonBtn = e.target.closest(".br-lesson-btn");
     if (lessonBtn) {
+      const inPicker = lessonBtn.closest("#brPickerOverlay");
+      // 主列表撳一課即跳去嗰課並自動收起下拉；picker 嘅課唔關下拉事。
+      if (!inPicker) bookReaderListOpen = false;
       showBookLesson(Number(lessonBtn.dataset.lessonIdx), true);
-      if (lessonBtn.closest("#brPickerOverlay")) closeBookPicker();
+      if (inPicker) closeBookPicker();
       return;
     }
     const listenBtn = e.target.closest(".br-listen-btn");
@@ -2406,7 +2444,10 @@
     if (e.target && e.target.id === "brSearchInput") {
       bookReaderQuery = e.target.value;
       bookReaderPage = 0;
+      // 搜尋嗰陣展開下拉顯示結果；清除搜尋後返去收起。
+      bookReaderListOpen = bookReaderQuery.trim() !== "";
       renderBookLessonList();
+      updateBookLessonToggle();
     } else if (e.target && e.target.id === "brPickerSearch") {
       bookPickerQuery = e.target.value;
       bookPickerPage = 0;
