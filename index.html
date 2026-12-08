@@ -1050,7 +1050,8 @@
     .kanji-cell .k { font-family: var(--font-jp); font-size: 30px; line-height: 1.1; display: block; }
     .kanji-cell .m { font-size: 11px; color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .kanji-cell .s { position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--success); font-weight: 700; }
-    .book-group-toggle { display: block; width: 100%; text-align: left; margin: 18px 0 8px; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .book-group-toggle { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .book-group:not(.collapsed) .book-group-toggle { background: var(--primary-soft); border-color: var(--primary); }
     .book-group.collapsed .book-links { display: none; }
     .book-links { display: flex; flex-wrap: wrap; gap: 8px; }
     .book-link { text-decoration: none; color: var(--text); border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
@@ -1137,7 +1138,8 @@
     .course-map { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
     .course-map-title { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
     .course-map-desc { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
-    .course-part-toggle { display: block; width: 100%; text-align: left; margin: 12px 0 6px; padding: 0; border: none; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .course-part-toggle { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .course-part:not(.collapsed) .course-part-toggle { background: var(--primary-soft); border-color: var(--primary); }
     .course-part.collapsed .course-chapters { display: none; }
     .course-chapters { display: flex; flex-direction: column; gap: 6px; }
     .course-row { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 600; }

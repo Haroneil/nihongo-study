@@ -1192,13 +1192,41 @@
   let booksCatalog = null;
   let booksQuery = "";
   let booksLevelFilter = ""; // "" = 全部, otherwise one of N5..N1
-  // Collapsed topic groups in the books overview, persisted in localStorage.
-  // null = no saved state yet: default is only the first group open.
-  let collapsedBookGroups = null;
-  try {
-    const savedGroups = JSON.parse(localStorage.getItem("booksCollapsedGroups") || "null");
-    if (Array.isArray(savedGroups)) collapsedBookGroups = new Set(savedGroups.filter((g) => typeof g === "string"));
-  } catch (e) {}
+  // 教材冊分組手風琴：同一時間只開一組，存開住嗰組嘅名（null = 全部收起），
+  // localStorage key "booksOpenGroup"。undefined = 未決定（未讀過儲存）。
+  // 舊版存收起組嘅集合（"booksCollapsedGroups"）；第一次讀到舊 key 會遷移一次：
+  // 開住嗰組 = 書單順序入面第一個唔收起嘅組，之後用新 key 儲存，舊 key 清走。
+  let booksOpenGroup = undefined;
+  function readBooksOpenGroup(groups) {
+    if (booksOpenGroup !== undefined) return booksOpenGroup;
+    // 注意：「無 key」同「key 係 null（全部收起）」係兩回事——getItem 回傳 null
+    // 時唔可以直接 JSON.parse，否則預設狀態會被誤當成全部收起。
+    const raw = localStorage.getItem("booksOpenGroup");
+    if (raw !== null) {
+      try {
+        const saved = JSON.parse(raw);
+        if (typeof saved === "string" || saved === null) {
+          booksOpenGroup = saved;
+          return booksOpenGroup;
+        }
+      } catch (e) {}
+    }
+    let open = groups.length ? groups[0] : null;
+    try {
+      const old = JSON.parse(localStorage.getItem("booksCollapsedGroups") || "null");
+      if (Array.isArray(old)) {
+        const collapsed = new Set(old.filter((g) => typeof g === "string"));
+        const found = groups.find((g) => !collapsed.has(g));
+        open = found === undefined ? null : found;
+      }
+    } catch (e) {}
+    booksOpenGroup = open;
+    try {
+      localStorage.setItem("booksOpenGroup", JSON.stringify(open));
+      localStorage.removeItem("booksCollapsedGroups");
+    } catch (e) {}
+    return booksOpenGroup;
+  }
 
   // Effective collapsed set for this render: searching/filtering expands everything
   // so results stay visible; otherwise use the saved state, or the default.
@@ -1346,17 +1374,49 @@
   // 參考工具：句型索引，唔入必修次序。
   const GRAMMAR_COURSE_REFS = ["grammar-reference", "grammar-systematic", "grammar-contrast", "grammar-advanced"];
 
-  // 地圖摺疊狀態（跟分組摺疊同一做法，存 localStorage；預設只展開第一編）。
-  let courseMapCollapsedParts = null;
-  try {
-    courseMapCollapsedParts = JSON.parse(localStorage.getItem("courseMapCollapsedParts") || "null");
-  } catch (e) {}
+  // 地圖摺疊狀態：同分組一樣係手風琴，一次只開一編，存開住嗰編嘅 key
+  // （null = 全部收起），localStorage key "courseMapOpenPart"。undefined = 未決定。
+  // 舊版存收起編嘅集合（"courseMapCollapsedParts"）；第一次讀到舊 key 會遷移一次：
+  // 開住嗰編 = 順序入面第一個唔收起嘅編，之後用新 key 儲存，舊 key 清走。
+  let courseMapOpenPart = undefined;
+  function readCourseMapOpenPart() {
+    if (courseMapOpenPart !== undefined) return courseMapOpenPart;
+    // 注意：同上，「無 key」唔等於「key 係 null（全部收起）」。
+    const raw = localStorage.getItem("courseMapOpenPart");
+    if (raw !== null) {
+      try {
+        const saved = JSON.parse(raw);
+        if (typeof saved === "string" || saved === null) {
+          courseMapOpenPart = saved;
+          return courseMapOpenPart;
+        }
+      } catch (e) {}
+    }
+    const keys = courseMapPartKeys();
+    let open = keys.length ? keys[0] : null;
+    try {
+      const old = JSON.parse(localStorage.getItem("courseMapCollapsedParts") || "null");
+      if (Array.isArray(old)) {
+        const collapsed = new Set(old.filter((k) => typeof k === "string"));
+        const found = keys.find((k) => !collapsed.has(k));
+        open = found === undefined ? null : found;
+      }
+    } catch (e) {}
+    courseMapOpenPart = open;
+    try {
+      localStorage.setItem("courseMapOpenPart", JSON.stringify(open));
+      localStorage.removeItem("courseMapCollapsedParts");
+    } catch (e) {}
+    return courseMapOpenPart;
+  }
   function courseMapPartKeys() {
     return [...GRAMMAR_COURSE_MAP.map((p) => p.part), "參考工具"];
   }
-  function effectiveCollapsedCourseParts() {
-    if (courseMapCollapsedParts) return new Set(courseMapCollapsedParts);
-    return new Set(courseMapPartKeys().slice(1));
+  function effectiveCollapsedCourseParts(searching) {
+    // 篩選/搜尋嗰陣全部展開，等有結果嘅編唔會俾手風琴收起；否則只開記住嗰一編。
+    if (searching) return new Set();
+    const open = readCourseMapOpenPart();
+    return new Set(courseMapPartKeys().filter((k) => k !== open));
   }
 
   // 章節進度標記（跟書單同一寫法）：✓ 已讀 n/N 項，否則 N 項。
@@ -1377,9 +1437,9 @@
 
   // 地圖跟住篩選：只顯示而家篩出嚟嘅書單入面嘅章；一編無章顯示就成編隱藏。
   // visibleIds = 目前篩選後書單嘅 book id 集合。
-  function renderCourseMap(visibleIds) {
+  function renderCourseMap(visibleIds, searching) {
     const byId = new Map((booksCatalog || []).map((b) => [b.id, b]));
-    const collapsed = effectiveCollapsedCourseParts();
+    const collapsed = effectiveCollapsedCourseParts(searching);
     const partHtml = (key, heading, chapters, isRef) => {
       const visible = chapters.filter((ch) => {
         const b = byId.get(ch.book);
@@ -1428,9 +1488,10 @@
   }
 
   function effectiveCollapsedBookGroups(groups, searching) {
+    // 篩選/搜尋嗰陣全部展開，結果唔會俾手風琴收起；否則只開記住嗰一組。
     if (searching) return new Set();
-    if (collapsedBookGroups) return new Set(collapsedBookGroups);
-    return new Set(groups.slice(1));
+    const open = readBooksOpenGroup(groups);
+    return new Set(groups.filter((g) => g !== open));
   }
 
   const LEVEL_ORDER = ["N5", "N4", "N3", "N2", "N1"];
@@ -1548,7 +1609,7 @@
       : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
 
     const visibleIds = new Set(list.map((b) => b.id));
-    container.innerHTML = renderBooksDiscovery() + renderCourseMap(visibleIds) + searchBar + groupsHtml;
+    container.innerHTML = renderBooksDiscovery() + renderCourseMap(visibleIds, searching) + searchBar + groupsHtml;
     container.querySelectorAll("[data-hashtag]").forEach((btn) => {
       btn.addEventListener("click", () => {
         booksHashtag = booksHashtag === btn.dataset.hashtag ? "" : btn.dataset.hashtag;
@@ -1563,13 +1624,11 @@
     container.querySelectorAll(".book-group-toggle").forEach((btn) => {
       btn.addEventListener("click", () => {
         const g = btn.dataset.group;
-        const base = collapsedBookGroups ?? new Set(groups.slice(1));
-        const next = new Set(base);
-        if (next.has(g)) next.delete(g);
-        else next.add(g);
-        collapsedBookGroups = next;
+        // 手風琴：撳已開嗰組就全部收起，撳其他組就只開嗰組。
+        const next = readBooksOpenGroup(groups) === g ? null : g;
+        booksOpenGroup = next;
         try {
-          localStorage.setItem("booksCollapsedGroups", JSON.stringify([...next]));
+          localStorage.setItem("booksOpenGroup", JSON.stringify(next));
         } catch (e) {}
         renderBooksCatalog(container);
       });
@@ -1577,13 +1636,11 @@
     container.querySelectorAll(".course-part-toggle").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.part;
-        const base = courseMapCollapsedParts ?? new Set(courseMapPartKeys().slice(1));
-        const next = new Set(base);
-        if (next.has(key)) next.delete(key);
-        else next.add(key);
-        courseMapCollapsedParts = next;
+        // 手風琴：撳已開嗰編就全部收起，撳其他編就只開嗰編。
+        const next = readCourseMapOpenPart() === key ? null : key;
+        courseMapOpenPart = next;
         try {
-          localStorage.setItem("courseMapCollapsedParts", JSON.stringify([...next]));
+          localStorage.setItem("courseMapOpenPart", JSON.stringify(next));
         } catch (e) {}
         renderBooksCatalog(container);
       });
