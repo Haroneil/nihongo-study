@@ -852,6 +852,26 @@
   let verbQuery = "";
   let selectedVerbId = null;
 
+  // 動詞列表下拉選單：預設收起（入頁直接見到變化表）；撳標題列開合，撳一個動詞自動收起。
+  // 搜尋有字嗰陣展開顯示結果，清除搜尋後返去收起。
+  let verbListOpen = false;
+
+  // 動詞列表下拉標題：顯示而家揀咗邊個動詞（原形 · 讀音 · 級別 — 中文意思頭一段），開合狀態跟 panel。
+  function updateVerbToggle() {
+    const dropdown = document.getElementById("verbDropdown");
+    const btn = document.getElementById("verbToggle");
+    const panel = document.getElementById("verbPanel");
+    if (!btn) return;
+    const v = (verbsData || []).find((x) => x.id === selectedVerbId) || null;
+    const arrow = verbListOpen ? "▾" : "▸";
+    btn.textContent = v
+      ? `${arrow} ${v.dict} · ${v.reading} · ${v.level}${v.m ? " — " + v.m.split("；")[0] : ""}`
+      : `${arrow} 動詞`;
+    btn.setAttribute("aria-expanded", verbListOpen ? "true" : "false");
+    if (dropdown) dropdown.classList.toggle("open", verbListOpen);
+    if (panel) panel.hidden = !verbListOpen;
+  }
+
   async function refreshVerbs() {
     const listEl = document.getElementById("verbList");
     const detailEl = document.getElementById("verbDetail");
@@ -882,6 +902,7 @@
     if (!filtered.length) {
       listEl.innerHTML = '<div class="card" style="color:var(--text-muted);">找不到相符的動詞。</div>';
       detailEl.innerHTML = '<div style="color:var(--text-muted); text-align:center; padding:24px;">請嘗試其他搜尋字詞或等級。</div>';
+      updateVerbToggle();
       return;
     }
 
@@ -901,6 +922,7 @@
       .join("");
 
     renderVerbDetail(filtered.find((v) => v.id === selectedVerbId) || filtered[0]);
+    updateVerbToggle();
   }
 
   function renderVerbDetail(v) {
@@ -967,9 +989,15 @@
     "input",
     debounce((e) => {
       verbQuery = e.target.value;
+      // 搜尋嗰陣展開下拉顯示結果；清除搜尋後返去收起。
+      verbListOpen = verbQuery.trim() !== "";
       refreshVerbs();
     }, 120)
   );
+  document.getElementById("verbToggle")?.addEventListener("click", () => {
+    verbListOpen = !verbListOpen;
+    updateVerbToggle();
+  });
   document.getElementById("verbList")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-verb-id]");
     if (!btn) return;
@@ -979,6 +1007,9 @@
     if (v) {
       speakJP(v.dict);
       renderVerbDetail(v);
+      // 主列表撳一個動詞即顯示變化表並自動收起下拉。
+      verbListOpen = false;
+      updateVerbToggle();
     }
   });
 

@@ -1045,6 +1045,13 @@
     .verb-form span { display: block; font-size: 11px; color: var(--text-muted); }
     .verb-form b { font-family: var(--font-jp); font-size: 16px; }
     .verb-form em { display: block; font-size: 11px; color: var(--text-muted); font-style: normal; }
+    /* 動詞列表下拉選單：預設收起，撳標題列開合；面板內部捲動，唔會推走變化表。 */
+    .verb-layout { display: flex; flex-direction: column; gap: 12px; }
+    .verb-layout .verb-detail { order: 0; }
+    .verb-toggle { display: block; width: 100%; text-align: left; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .verb-dropdown.open .verb-toggle { background: var(--primary-soft); border-color: var(--primary); }
+    .verb-panel { margin-top: 8px; }
+    .verb-panel .verb-list { max-height: 320px; overflow-y: auto; }
     .kanji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
     .kanji-cell { position: relative; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 10px 4px 6px; cursor: pointer; text-align: center; font-family: inherit; }
     .kanji-cell .k { font-family: var(--font-jp); font-size: 30px; line-height: 1.1; display: block; }
@@ -1803,7 +1810,12 @@
         <button class="cat-pill" data-vlevel="N1">N1</button>
       </div>
       <div class="verb-layout">
-        <div class="verb-list" id="verbList"></div>
+        <div class="verb-dropdown" id="verbDropdown">
+          <button type="button" class="verb-toggle" id="verbToggle" aria-expanded="false">動詞</button>
+          <div class="verb-panel" id="verbPanel" hidden>
+            <div class="verb-list" id="verbList"></div>
+          </div>
+        </div>
         <div class="card verb-detail" id="verbDetail"></div>
       </div>
     </section>
