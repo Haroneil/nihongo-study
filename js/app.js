@@ -1528,6 +1528,18 @@
     return "";
   }
 
+  // 遮住練習：遮住例句卡嘅假名行 + 中文行，逐卡撳一下顯示；關閉即全部恢復。
+  // Per-card revealed state lives on the figure (.revealed) and dies with the
+  // lesson HTML on re-render, so switching lessons always starts covered.
+  let bookReaderHidePractice = false;
+  function setBookReaderHidePractice(on) {
+    bookReaderHidePractice = Boolean(on);
+    const reader = document.getElementById("bookReader");
+    if (!reader) return;
+    reader.classList.toggle("hide-practice", bookReaderHidePractice);
+    reader.querySelectorAll("figure.revealed").forEach((f) => f.classList.remove("revealed"));
+  }
+
   // True when the Japanese text carries [reading] ruby annotations.
   function bookReaderHasRuby(input) {
     return /[^\s\[]\[[^\]]+\]/.test(String(input == null ? "" : input));
@@ -1668,6 +1680,10 @@
   function renderBookReaderShell() {
     const el = document.getElementById("bookReader");
     if (!el || !bookReaderTopic) return;
+    // The shell re-renders the toolbar, so the 遮住練習 checkbox starts
+    // unchecked: keep the mode flag in sync instead of leaving a stale class.
+    bookReaderHidePractice = false;
+    el.classList.remove("hide-practice");
     const speeds = [0.5, 0.8, 1, 1.5];
     const rate = Math.round((Number(state.speechRate) || 0.9) * 100) / 100;
     if (!speeds.includes(rate)) speeds.push(rate);
@@ -1685,6 +1701,7 @@
         <input class="input-box" id="brSearchInput" type="search" value="${esc(bookReaderQuery)}" placeholder="搜尋本冊課堂…" />
         <select class="input-box" id="brSpeedSelect" aria-label="朗讀速度">${speedOptions}</select>
         <label class="check-line"><input type="checkbox" id="brReadingsToggle" checked /> 顯示假名</label>
+        <label class="check-line"><input type="checkbox" id="brHidePracticeToggle" /> 遮住練習</label>
         <button type="button" class="btn" id="brJumpBtn">↓ 跳至課文</button>
         <button type="button" class="btn" id="brPickerBtn">選教材</button>
       </div>
@@ -2176,6 +2193,12 @@
       if (ex) playBookReaderExample(ex);
       return;
     }
+    // 遮住練習：撳一下例句卡（朗讀掣、連結除外）逐卡顯示／再遮住假名・中文。
+    const fig = e.target.closest("#brLesson figure");
+    if (fig && bookReaderHidePractice && !e.target.closest("button, a")) {
+      fig.classList.toggle("revealed");
+      return;
+    }
     const quizOpt = e.target.closest(".quiz-opt");
     if (quizOpt) {
       answerBookReaderQuiz(quizOpt);
@@ -2208,6 +2231,8 @@
       saveState();
     } else if (e.target.id === "brReadingsToggle") {
       document.getElementById("bookReader")?.classList.toggle("hide-readings", !e.target.checked);
+    } else if (e.target.id === "brHidePracticeToggle") {
+      setBookReaderHidePractice(e.target.checked);
     }
   });
 
@@ -2607,6 +2632,18 @@
     if (isCorrect) {
       quizScore += 1;
       document.getElementById("quizScoreText").textContent = `得分：${quizScore}`;
+      // Kana quiz: a correct answer marks the kana as mastered, in the same
+      // set the kana chart, flashcards and progress read (masteredHira /
+      // masteredKata). Kana question ids are `kana:<hiragana|katakana>:<kanaId>`.
+      // Previously a correct kana answer only raised the score, so the green
+      // frame never appeared from quiz play alone.
+      if (q.id && String(q.id).indexOf("kana:") === 0) {
+        const parts = String(q.id).split(":");
+        const kanaKey = parts[1] === "katakana" ? "masteredKata" : "masteredHira";
+        const kanaId = parts[2];
+        if (kanaId && !state[kanaKey].includes(kanaId)) state[kanaKey].push(kanaId);
+        saveState();
+      }
       if (quizMode === "wrong") {
         state.wrong = (state.wrong || []).filter((w) => w.id !== q.id);
         saveState();
@@ -3042,6 +3079,10 @@
     } else if (tab === "progress") {
       renderProgress();
       renderPacks();
+    } else if (tab === "kana") {
+      // Re-render so the green frame / ✓ reflects kana mastered in the
+      // flashcard or quiz tab since this grid was last drawn.
+      if (typeof renderKanaGrid === "function") renderKanaGrid();
     }
   }
 

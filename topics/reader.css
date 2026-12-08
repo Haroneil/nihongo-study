@@ -95,6 +95,26 @@ figure{margin:12px 0;padding:14px 16px;background:var(--surface);border:1px soli
    show it only when furigana is switched off (then it is the only reading). */
 .kana-redundant{display:none}
 .hide-readings .kana-redundant{display:block}
+/* 遮住練習（與主程式相同機制）：遮住例句卡嘅假名行 + 中文行，撳一下逐卡顯示；
+   關閉即全部恢復。日文行（連 ruby）保持可見。 */
+.hide-practice figure{cursor:pointer}
+.hide-practice figure:not(.revealed) .kana,
+.hide-practice figure:not(.revealed) > p{
+  color:transparent;
+  text-shadow:0 0 10px var(--text-muted);
+  background:var(--surface-soft);
+  border-radius:6px;
+  user-select:none;
+}
+.hide-practice figure:not(.revealed)::after{
+  content:"點一下顯示假名・中文";
+  display:block;
+  margin-top:8px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--text-muted);
+  text-align:center;
+}
 ruby rt{font-size:.62em;color:var(--text-muted);font-weight:500}
 small{display:block;font-size:13px;color:var(--text-muted)}
 p{margin:0 0 12px}

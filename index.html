@@ -419,6 +419,18 @@
       color: var(--success);
     }
 
+    /* 假名綠框：已掌握嘅假名格用測驗答啱同一隻綠色框線標示（同 .mastered ✓ 並存）。 */
+    .kana-cell.kana-mastered {
+      border-color: var(--success);
+      background: var(--success-soft);
+    }
+
+    .kana-cell.kana-mastered.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 0 0 1px var(--success);
+    }
+
     .kana-cell.empty {
       background: transparent;
       border: 1px dashed #e2e8f0;
@@ -1077,6 +1089,27 @@
        show it only when furigana is switched off (then it is the only reading). */
     #bookReader .kana-redundant { display: none; }
     #bookReader.hide-readings .kana-redundant { display: block; }
+    /* 遮住練習：遮住例句卡嘅假名行 + 中文行，撳一下逐卡顯示；關閉即全部恢復。
+       日文行（連 ruby）保持可見；「顯示假名」關閉時，假名行本身就係唯一讀音，
+       遮住規則照樣適用，唔會出現重複佔位。 */
+    #bookReader.hide-practice figure { cursor: pointer; }
+    #bookReader.hide-practice figure:not(.revealed) .kana,
+    #bookReader.hide-practice figure:not(.revealed) > p {
+      color: transparent;
+      text-shadow: 0 0 10px var(--text-muted);
+      background: var(--surface-soft);
+      border-radius: 6px;
+      user-select: none;
+    }
+    #bookReader.hide-practice figure:not(.revealed)::after {
+      content: "點一下顯示假名・中文";
+      display: block;
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
     #bookReader .br-status { font-size: 14px; color: var(--text-muted); }
     #bookReader .br-status:empty { display: none; }
     #bookReader .br-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
@@ -2615,7 +2648,7 @@
         if (!item) return '<div class="kana-cell empty"></div>';
         const ch = kanaMode === "hiragana" ? item.hira : item.kata;
         const isSel = item.id === selectedKanaId ? "selected" : "";
-        const isMas = masteredSet.has(item.id) ? "mastered" : "";
+        const isMas = masteredSet.has(item.id) ? "mastered kana-mastered" : "";
         return `
           <button type="button" class="kana-cell ${isSel} ${isMas}" data-kana-id="${item.id}">
             <span class="kana-char">${ch}</span>

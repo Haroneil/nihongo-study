@@ -7,7 +7,7 @@
 <p id="status" role="status">讀取中…</p>
 <div id="topics"></div>
 <div id="toolbar" hidden><label>搜尋本冊 <input id="search" type="search" placeholder="日文、標題或程度"></label><label>選擇教材<select id="lessons"></select></label>
-<div class="controls"><div><button id="prev">上一項</button><button id="next">下一項</button></div><label>速度 <select id="speed"><option>0.5</option><option>0.8</option><option selected>1</option><option>1.5</option></select> ×</label><label><input id="readings" type="checkbox" checked> 顯示假名</label></div></div>
+<div class="controls"><div><button id="prev">上一項</button><button id="next">下一項</button></div><label>速度 <select id="speed"><option>0.5</option><option>0.8</option><option selected>1</option><option>1.5</option></select> ×</label><label><input id="readings" type="checkbox" checked> 顯示假名</label><label><input id="hidePractice" type="checkbox"> 遮住練習</label></div></div>
 <article id="lesson"></article>
 <footer><a href="../data/license-lexicon-attribution.txt">詞典來源及授權</a> · <a href="../data/license-lexical-lessons.txt">語料來源及授權</a> · <a href="../speech/openjtalk/NOTICES.txt">語音授權</a></footer>
 <noscript>請啟用 JavaScript 閱讀離線教材。</noscript>
@@ -15,6 +15,7 @@
 <nav id="readerBottomBar" class="reader-bottom-bar" aria-label="教材閱讀工具列" hidden>
   <button type="button" id="rPrev">◀ 上項</button>
   <button type="button" id="rReadings" class="active">仮名</button>
+  <button type="button" id="rHidePractice">遮住</button>
   <button type="button" id="rSpeed">1×</button>
   <button type="button" id="rLessonsBtn">📑 選課</button>
   <button type="button" id="rNext">下項 ▶</button>

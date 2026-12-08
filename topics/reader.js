@@ -145,6 +145,7 @@ async function start(){
     byId('prev').disabled=prevDis;byId('next').disabled=nextDis;
     byId('rPrev').disabled=prevDis;byId('rNext').disabled=nextDis;
     byId('rReadings').classList.toggle('active',byId('readings').checked);
+    byId('rHidePractice').classList.toggle('active',byId('hidePractice').checked);
     byId('rSpeed').textContent=byId('speed').value+'×';
   }
   function renderSheetList(){
@@ -195,6 +196,17 @@ async function start(){
   byId('rNext').onclick=()=>{select.selectedIndex++;display(true);};
   byId('readings').onchange=e=>{document.documentElement.classList.toggle('hide-readings',!e.target.checked);syncBottomBar();};
   byId('rReadings').onclick=()=>{const cb=byId('readings');cb.checked=!cb.checked;cb.dispatchEvent(new Event('change'));};
+  // 遮住練習（與主程式相同機制）：遮住例句卡嘅假名行 + 中文行，逐卡撳一下顯示；
+  // 關閉即全部恢復（清除逐卡已顯示狀態）。
+  byId('hidePractice').onchange=e=>{document.documentElement.classList.toggle('hide-practice',e.target.checked);document.querySelectorAll('#lesson figure.revealed').forEach(f=>f.classList.remove('revealed'));syncBottomBar();};
+  byId('rHidePractice').onclick=()=>{const cb=byId('hidePractice');cb.checked=!cb.checked;cb.dispatchEvent(new Event('change'));};
+  // 逐卡顯示／再遮住：朗讀掣、連結除外；換課時 figure 會重建，狀態自然重置。
+  byId('lesson').addEventListener('click',e=>{
+    if(!document.documentElement.classList.contains('hide-practice'))return;
+    const fig=e.target.closest('figure');if(!fig)return;
+    if(e.target.closest('button,a'))return;
+    fig.classList.toggle('revealed');
+  });
   byId('speed').onchange=syncBottomBar;
   byId('rSpeed').onclick=()=>{
     const sel=byId('speed');
