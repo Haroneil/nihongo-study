@@ -1309,6 +1309,124 @@
       <div class="discovery-row"><span class="discovery-label">由生活情境開始</span><div class="scenario-grid">${cards}</div></div>
     </div>`;
   }
+  // 文法課程地圖：將現有文法書按教科書編排（第一編–第六編 + 參考工具）排成學習路線。
+  // 每章對應一本真實存在的書（book id 已於 2026-12-08 對 catalog 核實；書名、課數、級別全部由 catalog 讀取，唔寫死）。
+  // 缺口：感動詞無獨立成書（連接詞書只講連接詞）；形容動詞無獨立成書（內容在「形容詞」第 1 課「い形容詞與な形容詞」）；
+  // 「句子的成分」無同名書，以「基礎句子結構」（句子砌法教學）作最接近對應。
+  const GRAMMAR_COURSE_MAP = [
+    { part: "第一編", title: "句子・文節・單字", chapters: [
+      { num: 1, book: "grammar-bunsetsu" },
+      { num: 2, book: "grammar-words" },
+      { num: 3, book: "structure-basics" },
+    ]},
+    { part: "第二編", title: "自立語", chapters: [
+      { num: 4, book: "grammar-nouns" },
+      { num: 5, book: "grammar-adverbs" },
+      { num: 6, book: "grammar-rentaishi" },
+      { num: 7, book: "grammar-conjunctions" },
+    ]},
+    { part: "第三編", title: "用言", chapters: [
+      { num: 8, book: "grammar-verbs" },
+      { num: 9, book: "grammar-conjugation" },
+      { num: 10, book: "verb-guide" },
+      { num: 11, book: "grammar-adjectives" },
+    ]},
+    { part: "第四編", title: "助詞", chapters: [
+      { num: 12, book: "grammar-particles" },
+      { num: 13, book: "particle-guide" },
+    ]},
+    { part: "第五編", title: "助動詞", chapters: [
+      { num: 14, book: "grammar-auxiliary" },
+    ]},
+    { part: "第六編", title: "敬語", chapters: [
+      { num: 15, book: "grammar-politeness" },
+      { num: 16, book: "register-guide" },
+    ]},
+  ];
+  // 參考工具：句型索引，唔入必修次序。
+  const GRAMMAR_COURSE_REFS = ["grammar-reference", "grammar-systematic", "grammar-contrast", "grammar-advanced"];
+
+  // 地圖摺疊狀態（跟分組摺疊同一做法，存 localStorage；預設只展開第一編）。
+  let courseMapCollapsedParts = null;
+  try {
+    courseMapCollapsedParts = JSON.parse(localStorage.getItem("courseMapCollapsedParts") || "null");
+  } catch (e) {}
+  function courseMapPartKeys() {
+    return [...GRAMMAR_COURSE_MAP.map((p) => p.part), "參考工具"];
+  }
+  function effectiveCollapsedCourseParts() {
+    if (courseMapCollapsedParts) return new Set(courseMapCollapsedParts);
+    return new Set(courseMapPartKeys().slice(1));
+  }
+
+  // 章節進度標記（跟書單同一寫法）：✓ 已讀 n/N 項，否則 N 項。
+  function courseReadMark(b) {
+    const readIds = state.readLessons && Array.isArray(state.readLessons[b.id]) ? state.readLessons[b.id] : [];
+    return readIds.length > 0
+      ? `<small>✓ 已讀 ${readIds.length}/${esc(b.count)} 項</small>`
+      : `<small>${esc(b.count)} 項</small>`;
+  }
+  function courseBadge(b) {
+    return bookLevels(b).length < LEVEL_ORDER.length
+      ? `<span class="level-badge">${esc(b.levels || "全年級")}</span>`
+      : "";
+  }
+  function courseRowHtml(b, numHtml) {
+    return `<a class="course-row" href="#topic=${encodeURIComponent(b.id)}" data-book-id="${esc(b.id)}">${numHtml}<span>${esc(b.title)}</span>${courseBadge(b)}${courseReadMark(b)}</a>`;
+  }
+
+  // 地圖跟住篩選：只顯示而家篩出嚟嘅書單入面嘅章；一編無章顯示就成編隱藏。
+  // visibleIds = 目前篩選後書單嘅 book id 集合。
+  function renderCourseMap(visibleIds) {
+    const byId = new Map((booksCatalog || []).map((b) => [b.id, b]));
+    const collapsed = effectiveCollapsedCourseParts();
+    const partHtml = (key, heading, chapters, isRef) => {
+      const visible = chapters.filter((ch) => {
+        const b = byId.get(ch.book);
+        return b && visibleIds.has(b.id);
+      });
+      if (!visible.length) return "";
+      const rows = visible
+        .map((ch) => {
+          const b = byId.get(ch.book);
+          return courseRowHtml(b, isRef ? `<span class="course-num ref">參</span>` : `<span class="course-num">${esc(ch.num)}</span>`);
+        })
+        .join("");
+      const isCollapsed = collapsed.has(key);
+      // 編進度：已讀課數 / 該編全部課數（只計而家可見嘅章）。
+      const totals = visible.reduce(
+        (acc, ch) => {
+          const b = byId.get(ch.book);
+          acc.total += Number(b.count) || 0;
+          acc.read += bookReadCount(b.id);
+          return acc;
+        },
+        { total: 0, read: 0 }
+      );
+      const progress = totals.total ? ` · 已讀 ${totals.read}/${totals.total} 課` : "";
+      return `
+          <div class="course-part${isCollapsed ? " collapsed" : ""}">
+            <button type="button" class="course-part-toggle" data-part="${esc(key)}" aria-expanded="${isCollapsed ? "false" : "true"}">${isCollapsed ? "▸" : "▾"} ${esc(heading)} <span class="count-text">（${visible.length} 章${progress}）</span></button>
+            <div class="course-chapters">${rows}</div>
+          </div>`;
+    };
+    const parts = GRAMMAR_COURSE_MAP.map((p) =>
+      partHtml(p.part, `${p.part} ${p.title}`, p.chapters, false)
+    ).join("");
+    const refs = partHtml(
+      "參考工具",
+      "參考工具（句型索引，唔入必修次序）",
+      GRAMMAR_COURSE_REFS.map((book) => ({ book })),
+      true
+    );
+    if (!parts && !refs) return "";
+    return `<div class="course-map">
+      <h3 class="course-map-title">文法課程地圖</h3>
+      <p class="course-map-desc">按文法書編排嘅學習路線，撳一章即開嗰本書；參考工具係句型索引，隨時查閱。</p>
+      ${parts}${refs}
+    </div>`;
+  }
+
   function effectiveCollapsedBookGroups(groups, searching) {
     if (searching) return new Set();
     if (collapsedBookGroups) return new Set(collapsedBookGroups);
@@ -1429,7 +1547,8 @@
           .join("")
       : '<div class="card" style="color:var(--text-muted); text-align:center;">找不到相符的教材冊。</div>';
 
-    container.innerHTML = renderBooksDiscovery() + searchBar + groupsHtml;
+    const visibleIds = new Set(list.map((b) => b.id));
+    container.innerHTML = renderBooksDiscovery() + renderCourseMap(visibleIds) + searchBar + groupsHtml;
     container.querySelectorAll("[data-hashtag]").forEach((btn) => {
       btn.addEventListener("click", () => {
         booksHashtag = booksHashtag === btn.dataset.hashtag ? "" : btn.dataset.hashtag;
@@ -1451,6 +1570,20 @@
         collapsedBookGroups = next;
         try {
           localStorage.setItem("booksCollapsedGroups", JSON.stringify([...next]));
+        } catch (e) {}
+        renderBooksCatalog(container);
+      });
+    });
+    container.querySelectorAll(".course-part-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.part;
+        const base = courseMapCollapsedParts ?? new Set(courseMapPartKeys().slice(1));
+        const next = new Set(base);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        courseMapCollapsedParts = next;
+        try {
+          localStorage.setItem("courseMapCollapsedParts", JSON.stringify([...next]));
         } catch (e) {}
         renderBooksCatalog(container);
       });
