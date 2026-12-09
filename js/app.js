@@ -3073,7 +3073,7 @@
     {
       id: "core-data",
       title: "核心詞彙、文法、動詞、漢字與練習題",
-      desc: "約 6.9 MB · 涵蓋 14,965 詞彙、466 句型、32 深化專題、311 動詞、293 漢字及 6,692 練習題",
+      desc: "約 6.9 MB · 涵蓋 14,965 詞彙、466 句型、32 深化專題、1,333 動詞、293 漢字及 6,692 練習題",
       cacheName: "nihongo-data-" + APP_VER,
       getUrls: async () => CORE_DATA_FILES
     },
