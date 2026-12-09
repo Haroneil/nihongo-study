@@ -455,6 +455,151 @@
     .kana-detail-card {
       position: sticky;
       top: 84px;
+      max-height: calc(100dvh - 104px);
+      overflow-y: auto;
+    }
+
+    .kana-words-section {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .kana-words-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .kana-words-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .kana-words-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .kana-word-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft, #f8fafc);
+    }
+
+    .kana-word-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .kana-word-top {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .kana-word-jp {
+      font-family: var(--font-jp);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .kana-word-rd {
+      font-family: var(--font-jp);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .kana-word-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .kana-word-zh {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+
+    .kana-mini-quiz {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft, #f8fafc);
+    }
+
+    .kana-quiz-q {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .kana-quiz-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kana-quiz-choice {
+      text-align: left;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .kana-quiz-choice:hover:not(:disabled) {
+      border-color: var(--primary);
+    }
+
+    .kana-quiz-choice.correct {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+    }
+
+    .kana-quiz-choice.wrong {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+
+    .kana-quiz-fb {
+      font-size: 12px;
+      font-weight: 700;
+      min-height: 18px;
     }
 
     .detail-hero {
@@ -1698,6 +1843,17 @@
                 標記為已掌握
               </button>
             </div>
+
+            <div class="kana-words-section" id="kanaWordsSection">
+              <div class="kana-words-head">
+                <span class="kana-words-title" id="kanaWordsTitle">代表配詞</span>
+                <button class="strip-btn" id="kanaQuizToggleBtn" type="button">🎯 小測</button>
+              </div>
+              <div class="kana-words-list" id="kanaWordsList">
+                <div style="font-size:12px; color:var(--text-muted);">載入配詞中…</div>
+              </div>
+              <div class="kana-mini-quiz" id="kanaMiniQuiz" style="display:none;"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -2714,7 +2870,193 @@
       const mBtn = document.getElementById("detailMasterBtn");
       mBtn.textContent = isMastered ? "✓ 已掌握（點擊取消）" : "標記為已掌握";
       mBtn.className = isMastered ? "btn btn-success" : "btn";
+      renderKanaWords();
     }
+
+    let kanaWordsMap = null;
+    let kanaWordsPromise = null;
+    let kanaQuizOpen = false;
+    let kanaQuizTarget = null;
+    let kanaQuizLocked = false;
+
+    function escKanaHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function ensureKanaWords() {
+      if (kanaWordsMap) return Promise.resolve(kanaWordsMap);
+      if (!kanaWordsPromise) {
+        kanaWordsPromise = fetch("./data/kana-words.json")
+          .then((r) => {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then((arr) => {
+            const map = new Map();
+            (arr || []).forEach((g) => {
+              if (g && g.kana) map.set(g.kana, g.words || []);
+            });
+            kanaWordsMap = map;
+            return map;
+          })
+          .catch(() => {
+            kanaWordsPromise = null;
+            return null;
+          });
+      }
+      return kanaWordsPromise;
+    }
+
+    function getSelectedKanaChar() {
+      const sectionData = (KANA_SECTIONS[kanaSection] || KANA_SECTIONS.seion).data;
+      const item = ALL_KANA.find((k) => k.id === selectedKanaId) || sectionData.find(Boolean);
+      return kanaMode === "hiragana" ? item.hira : item.kata;
+    }
+
+    async function renderKanaWords() {
+      const titleEl = document.getElementById("kanaWordsTitle");
+      const listEl = document.getElementById("kanaWordsList");
+      const quizEl = document.getElementById("kanaMiniQuiz");
+      const toggleBtn = document.getElementById("kanaQuizToggleBtn");
+      if (!titleEl || !listEl || !quizEl || !toggleBtn) return;
+
+      const ch = getSelectedKanaChar();
+      const map = await ensureKanaWords();
+      if (!map) {
+        titleEl.textContent = "代表配詞";
+        listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">未能載入配詞資料。</div>';
+        return;
+      }
+
+      const words = map.get(ch) || [];
+      titleEl.textContent = `代表配詞（共 ${words.length} 詞）`;
+      toggleBtn.disabled = words.filter((w) => w.reading && w.reading.includes(ch)).length < 4;
+
+      if (!words.length) {
+        listEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">此假名暫無配詞。</div>';
+      } else {
+        listEl.innerHTML = words
+          .map((w) => {
+            const origTag = w.reading && !w.reading.includes(ch)
+              ? '<span class="kana-word-tag">原表收錄</span>'
+              : "";
+            const speakVal = escKanaHtml(w.reading || w.word);
+            return `
+              <div class="kana-word-row">
+                <div class="kana-word-main">
+                  <div class="kana-word-top">
+                    <span class="kana-word-jp">${escKanaHtml(w.word)}</span>
+                    <span class="kana-word-rd">${escKanaHtml(w.reading)}</span>
+                    ${origTag}
+                  </div>
+                  <div class="kana-word-zh">${escKanaHtml(w.zh)}</div>
+                </div>
+                <button type="button" class="strip-btn" data-kana-speak="${speakVal}" title="朗讀 ${escKanaHtml(w.word)}">🔊</button>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      if (kanaQuizOpen) {
+        listEl.style.display = "none";
+        quizEl.style.display = "flex";
+        toggleBtn.textContent = "← 返回配詞";
+        startKanaMiniQuiz();
+      } else {
+        listEl.style.display = "flex";
+        quizEl.style.display = "none";
+        toggleBtn.textContent = "🎯 小測";
+      }
+    }
+
+    function startKanaMiniQuiz() {
+      const quizEl = document.getElementById("kanaMiniQuiz");
+      if (!quizEl || !kanaWordsMap) return;
+      const ch = getSelectedKanaChar();
+      const pool = (kanaWordsMap.get(ch) || []).filter((w) => w.reading && w.reading.includes(ch));
+      if (pool.length < 4) {
+        quizEl.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">此假名配詞不足 4 個，未能出題。</div>';
+        return;
+      }
+
+      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+      const target = shuffled[0];
+      const distractors = [];
+      const usedZh = new Set([target.zh]);
+      for (let i = 1; i < shuffled.length && distractors.length < 3; i++) {
+        if (!usedZh.has(shuffled[i].zh)) {
+          usedZh.add(shuffled[i].zh);
+          distractors.push(shuffled[i]);
+        }
+      }
+      const choices = [target, ...distractors].sort(() => Math.random() - 0.5);
+      kanaQuizTarget = target;
+      kanaQuizLocked = false;
+
+      quizEl.innerHTML = `
+        <div class="kana-quiz-q">
+          <span>「${escKanaHtml(target.word)}（${escKanaHtml(target.reading)}）」嘅意思係？</span>
+          <button type="button" class="strip-btn" id="kanaQuizSpeakBtn">🔊</button>
+        </div>
+        <div class="kana-quiz-choices">
+          ${choices
+            .map(
+              (c) =>
+                `<button type="button" class="kana-quiz-choice" data-kana-ans="${escKanaHtml(c.zh)}">${escKanaHtml(c.zh)}</button>`
+            )
+            .join("")}
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="kana-quiz-fb" id="kanaQuizFb"></span>
+          <button type="button" class="strip-btn" id="kanaQuizNextBtn" style="display:none;">下一題 →</button>
+        </div>
+      `;
+    }
+
+    document.getElementById("kanaWordsList")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kana-speak]");
+      if (btn) speakJP(btn.dataset.kanaSpeak);
+    });
+
+    document.getElementById("kanaQuizToggleBtn")?.addEventListener("click", () => {
+      kanaQuizOpen = !kanaQuizOpen;
+      renderKanaWords();
+    });
+
+    document.getElementById("kanaMiniQuiz")?.addEventListener("click", (e) => {
+      if (e.target.closest("#kanaQuizSpeakBtn") && kanaQuizTarget) {
+        speakJP(kanaQuizTarget.reading || kanaQuizTarget.word);
+        return;
+      }
+      if (e.target.closest("#kanaQuizNextBtn")) {
+        startKanaMiniQuiz();
+        return;
+      }
+      const opt = e.target.closest(".kana-quiz-choice");
+      if (!opt || kanaQuizLocked || !kanaQuizTarget) return;
+      kanaQuizLocked = true;
+      const picked = opt.dataset.kanaAns;
+      const isRight = picked === kanaQuizTarget.zh;
+      document.querySelectorAll("#kanaMiniQuiz .kana-quiz-choice").forEach((b) => {
+        b.disabled = true;
+        if (b.dataset.kanaAns === kanaQuizTarget.zh) b.classList.add("correct");
+        else if (b === opt && !isRight) b.classList.add("wrong");
+      });
+      const fb = document.getElementById("kanaQuizFb");
+      if (fb) {
+        fb.style.color = isRight ? "#15803d" : "#b91c1c";
+        fb.textContent = isRight
+          ? `✓ 答啱了！${kanaQuizTarget.word}（${kanaQuizTarget.reading}）`
+          : `✗ 正確答案：${kanaQuizTarget.zh}`;
+      }
+      const nextBtn = document.getElementById("kanaQuizNextBtn");
+      if (nextBtn) nextBtn.style.display = "inline-flex";
+    });
 
     document.getElementById("kanaCollapseBtn")?.addEventListener("click", () => {
       document.getElementById("kanaDetailCard")?.classList.add("collapsed");

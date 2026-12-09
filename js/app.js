@@ -3062,6 +3062,7 @@
     "./data/kanji.json",
     "./data/kanjivg.json",
     "./data/verbs.json",
+    "./data/kana-words.json",
     "./data/grammar_deep.json",
     ...LEVELS.flatMap((lv) => {
       const l = lv.toLowerCase();

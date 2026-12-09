@@ -18,6 +18,7 @@ const DATA_ASSETS = [
   "./data/kanjivg.json",
   "./data/kanjivg-LICENSE.txt",
   "./data/verbs.json",
+  "./data/kana-words.json",
   "./data/grammar_deep.json",
   "./data/vocab_n5.json",
   "./data/vocab_n4.json",
