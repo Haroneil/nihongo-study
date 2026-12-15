@@ -2274,6 +2274,25 @@
     const section = optBtn.closest("section");
     if (!section) return;
     const ok = choice === q.answer;
+    // 錯題本：教材課內測驗答錯自動收入 state.wrong（同小測驗錯題本共用，
+    // 喺小測驗「錯題」模式重做，答啱自動移除）；答啱亦即時移除舊紀錄。
+    try {
+      const lesson = bookReaderLessons[bookReaderIndex];
+      const wid = "book:" + (bookReaderTopic && bookReaderTopic.id) + ":" + (lesson && lesson.id) + ":" + qi;
+      state.wrong = (state.wrong || []).filter((w) => w.id !== wid);
+      if (!ok) {
+        state.wrong.push({
+          id: wid,
+          typeLabel: ((bookReaderTopic && bookReaderTopic.title) || "教材") + "｜" + ((lesson && lesson.title) || ""),
+          prompt: q.prompt,
+          options: q.choices,
+          answer: q.choices[q.answer],
+          explain: q.explanation || ""
+        });
+        if (state.wrong.length > 300) state.wrong = state.wrong.slice(-300);
+      }
+      saveState();
+    } catch (e) {}
     section.querySelectorAll(".quiz-opt").forEach((b) => b.classList.remove("correct", "wrong"));
     optBtn.classList.add(ok ? "correct" : "wrong");
     const result = section.querySelector(".feedback");
