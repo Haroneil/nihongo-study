@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.2.0";
+const APP_VERSION = "v3.2.1";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -107,7 +107,8 @@ self.addEventListener("fetch", (e) => {
       caches.open(CACHE_PACKS).then((cache) =>
         matchAny(req).then((cached) => {
           const key = path.endsWith("/reader.html") ? new URL("./topics/reader.html", self.registration.scope).href : req;
-          const fetched = fetch(req)
+          const isIndex = /\/(catalog|files|installed)\.json$/.test(path);
+          const fetched = fetch(req, isIndex ? { cache: "no-cache" } : undefined)
             .then((res) => {
               if (res && res.ok) cache.put(key, res.clone()).catch(() => {});
               return res;

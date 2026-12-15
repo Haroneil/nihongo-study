@@ -2,10 +2,10 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.1.0";
+  const APP_VER = "v3.2.1";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.08";
+  const APP_VERSION = "2026.12.15";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -3095,7 +3095,7 @@
     },
     {
       id: "topics",
-      title: "離線延伸教材冊（全 107 冊）",
+      title: "離線延伸教材冊（全部專題冊）",
       desc: "約 37.3 MB · 包含生活會話、助詞指南、近義詞比較、讀解聆聽等完整專題冊",
       cacheName: "nihongo-packs-v1",
       prefix: "/topics/",
