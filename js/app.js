@@ -716,7 +716,7 @@
       .map((g) => {
         const isMas = masSet.has(g.id);
         const examples = Array.isArray(g.ex) && g.ex.length
-          ? g.ex.slice(0, 2).map((x) => ({ jp: x[0], zh: x[1] || "", romaji: "" }))
+          ? g.ex.map((x) => ({ jp: x[0], zh: x[1] || "", romaji: "" }))
           : g.exJp
           ? [{ jp: g.exJp, zh: g.exZh || "", romaji: g.exRomaji || "" }]
           : [];
@@ -733,7 +733,7 @@
           .join("");
         const mistHtml =
           Array.isArray(g.mist) && g.mist.length
-            ? `<div class="grammar-mist">⚠ 注意：${esc(g.mist[0])}</div>`
+            ? g.mist.map((m) => `<div class="grammar-mist">⚠ 注意：${esc(m)}</div>`).join("")
             : "";
 
         return `
