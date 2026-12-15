@@ -1838,7 +1838,64 @@
     }
   }
 
+  // 對話連播＋氣泡：對話段落嘅例句以氣泡顯示（自己右、對方左），
+  // 連播用 speechSynthesis 排隊逐句讀，讀緊嗰句氣泡高亮，撳多次即停。
+  let bookReaderPlayingAll = false;
+  function ensureDialogueStyles() {
+    if (document.getElementById("brDialogueStyles")) return;
+    const st = document.createElement("style");
+    st.id = "brDialogueStyles";
+    st.textContent = [
+      "#brLesson figure.br-bubble{max-width:86%;border-radius:16px;padding:10px 14px;margin:10px 0;clear:both}",
+      "#brLesson figure.br-bubble-other{float:left;background:var(--surface,#f2f2f7);border-bottom-left-radius:4px}",
+      "#brLesson figure.br-bubble-me{float:right;background:var(--primary-soft,#e3f0ff);border-bottom-right-radius:4px}",
+      "#brLesson figure.br-bubble .br-speaker{font-weight:700;opacity:.75}",
+      "#brLesson figure.br-bubble.br-playing{outline:2px solid var(--primary,#007aff);outline-offset:2px}",
+      "#brLesson .br-play-all-btn{margin:6px 0 10px}",
+      "#brLesson section::after{content:'';display:block;clear:both}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+  function stopDialoguePlayAll() {
+    bookReaderPlayingAll = false;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    document.querySelectorAll("#brLesson figure.br-playing").forEach((f) => f.classList.remove("br-playing"));
+    document.querySelectorAll(".br-play-all-btn").forEach((b) => { b.textContent = "▶ 連播成段對話"; });
+  }
+  function playDialogueAll(startIdx, count, btn) {
+    if (bookReaderPlayingAll) { stopDialoguePlayAll(); return; }
+    if (!("speechSynthesis" in window)) { bookReaderSpeak((bookReaderExamples[startIdx] || {}).reading || ""); return; }
+    stopBookReaderAudio();
+    ensureDialogueStyles();
+    bookReaderPlayingAll = true;
+    if (btn) btn.textContent = "■ 停止連播";
+    const figs = document.querySelectorAll("#brLesson figure");
+    let done = 0;
+    for (let k = 0; k < count; k++) {
+      const ex = bookReaderExamples[startIdx + k];
+      if (!ex) continue;
+      const text = String(ex.reading || ex.spoken || "").trim();
+      if (!text) continue;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP";
+      u.rate = Number(state.speechRate) || 0.9;
+      const fig = figs[startIdx + k];
+      u.onstart = () => { if (fig) fig.classList.add("br-playing"); };
+      u.onend = u.onerror = () => {
+        if (fig) fig.classList.remove("br-playing");
+        done += 1;
+        if (done >= count) stopDialoguePlayAll();
+      };
+      window.speechSynthesis.speak(u);
+    }
+  }
+
   function stopBookReaderAudio() {
+    if (bookReaderPlayingAll) {
+      bookReaderPlayingAll = false;
+      document.querySelectorAll("#brLesson figure.br-playing").forEach((f) => f.classList.remove("br-playing"));
+      document.querySelectorAll(".br-play-all-btn").forEach((b) => { b.textContent = "▶ 連播成段對話"; });
+    }
     if (bookReaderAudio) {
       try { bookReaderAudio.pause(); } catch (e) {}
       bookReaderAudio = null;
@@ -2208,12 +2265,23 @@
         const cls = bookReaderNoteClass(note);
         html += cls ? `<p class="${cls}">${esc(note)}</p>` : `<p>${esc(note)}</p>`;
       });
+      const isDialogue = /對話/.test(block.title || "") && (block.examples || []).some((r) => r.label);
+      if (isDialogue) {
+        ensureDialogueStyles();
+        html += `<button type="button" class="btn btn-primary br-play-all-btn" data-ex-start="${bookReaderExamples.length}" data-ex-count="${(block.examples || []).length}">▶ 連播成段對話</button>`;
+      }
       (block.examples || []).forEach((row) => {
         const spoken = bookReaderSpoken(row.jp);
         const exIdx = bookReaderExamples.length;
         bookReaderExamples.push({ audio: row.audio || "", reading: row.reading || "", spoken });
-        html += `<figure>`;
-        if (row.label) html += `<small>${esc(row.label)}</small>`;
+        if (isDialogue && row.label) {
+          const mine = /自己|我/.test(row.label);
+          html += `<figure class="br-bubble ${mine ? "br-bubble-me" : "br-bubble-other"}">`;
+          html += `<small class="br-speaker">${esc(row.label)}</small>`;
+        } else {
+          html += `<figure>`;
+          if (row.label) html += `<small>${esc(row.label)}</small>`;
+        }
         html += `<div class="jp" lang="ja">${renderRuby(row.jp)}</div>`;
         if (row.reading && row.reading !== row.jp) {
           // When the Japanese already shows the reading as ruby, the separate
@@ -2467,6 +2535,11 @@
       if (!inPicker) bookReaderListOpen = false;
       showBookLesson(Number(lessonBtn.dataset.lessonIdx), true);
       if (inPicker) closeBookPicker();
+      return;
+    }
+    const playAllBtn = e.target.closest(".br-play-all-btn");
+    if (playAllBtn) {
+      playDialogueAll(Number(playAllBtn.dataset.exStart) || 0, Number(playAllBtn.dataset.exCount) || 0, playAllBtn);
       return;
     }
     const listenBtn = e.target.closest(".br-listen-btn");
