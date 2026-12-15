@@ -2022,11 +2022,12 @@
             <h2 class="panel-title">閃卡記憶練習</h2>
             <p class="panel-desc">支援五十音、N5–N1 單字及文法句型，點擊卡片翻面。</p>
           </div>
-          <div class="segmented" id="fcDeckSwitch">
+          <div class="segmented" id="fcDeckSwitch" style="flex-wrap:wrap;">
             <button class="seg-btn active" data-deck="hiragana">平假名</button>
             <button class="seg-btn" data-deck="katakana">片假名</button>
             <button class="seg-btn" data-deck="vocab">單字</button>
             <button class="seg-btn" data-deck="grammar">文法</button>
+            <button class="seg-btn" data-deck="srs" id="fcSrsDeckBtn">今日複習 <span id="srsDueBadge" class="badge-count">0</span></button>
           </div>
         </div>
 
@@ -2039,7 +2040,19 @@
           <button class="cat-pill" data-fclevel="N1">N1</button>
         </div>
 
-        <label class="check-line"><input type="checkbox" id="fcOnlyNew" /> 只練未掌握</label>
+        <label class="check-line" id="fcOnlyNewLine"><input type="checkbox" id="fcOnlyNew" /> 只練未掌握</label>
+        <div id="srsBar" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--text-muted); background:var(--surface-alt, rgba(128,128,128,0.08)); padding:8px 12px; border-radius:10px;">
+          <span id="srsQueueSummary">今日到期 0 · 新卡 0</span>
+          <label style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+            每日新卡上限
+            <select id="srsNewLimitSelect" style="padding:2px 6px; border-radius:6px; border:1px solid var(--border); background:var(--surface); color:var(--text);">
+              <option value="10">10</option>
+              <option value="20" selected>20</option>
+              <option value="30">30</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+        </div>
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--text-muted); font-weight:600;">
           <span id="fcCounter">第 1 / 46 張</span>
           <button class="btn" id="fcShuffleBtn" type="button" style="min-height:34px; padding:4px 12px; font-size:13px;">🔀 隨機洗牌</button>
@@ -2055,10 +2068,16 @@
           </div>
         </div>
 
-        <div class="fc-controls">
+        <div class="fc-controls" id="fcControls">
           <button class="btn" id="fcSpeakBtn" type="button">🔊 發音</button>
           <button class="btn" id="fcNextStillBtn" type="button">再練一次 →</button>
           <button class="btn btn-success" id="fcGotItBtn" type="button">✓ 已掌握</button>
+        </div>
+        <div class="fc-controls" id="srsControls" style="display:none; flex-wrap:wrap;">
+          <button class="btn" id="srsSpeakBtn" type="button">🔊 發音</button>
+          <button class="btn btn-primary" id="srsShowAnsBtn" type="button">顯示答案</button>
+          <button class="btn" id="srsForgotBtn" type="button" style="display:none; border-color:var(--primary); color:var(--primary);">✗ 唔記得（1日後）</button>
+          <button class="btn btn-success" id="srsRememberBtn" type="button" style="display:none;">✓ 記得（1日後）</button>
         </div>
       </div>
     </section>
@@ -2153,6 +2172,14 @@
           <div class="stat-value" id="statBestQuiz">0 / 10</div>
           <div style="font-size:12px; color:var(--text-muted);" id="statQuizCount">已完成測驗：0 次</div>
         </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div>
+          <h3 style="margin:0 0 4px; font-size:16px;">🔁 間隔重複複習隊列（SRS）</h3>
+          <p style="margin:0; font-size:13px; color:var(--text-muted);" id="progressSrsDesc">錯題本同你手動加入複習嘅詞彙／文法／漢字會按遺忘曲線排程（1→3→7→14→30→60 日）。</p>
+        </div>
+        <button class="btn btn-primary" id="progressSrsBtn" type="button">今日複習（0）</button>
       </div>
 
       <div class="card" style="margin-bottom:16px;">

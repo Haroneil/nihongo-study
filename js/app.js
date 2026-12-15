@@ -23,15 +23,160 @@
         if (Array.isArray(v)) base.readLessons[k] = v.filter((x) => typeof x === "string");
       }
     }
+    base.srs = {};
+    if (p.srs && typeof p.srs === "object" && !Array.isArray(p.srs)) {
+      for (const [k, v] of Object.entries(p.srs)) {
+        if (!v || typeof v !== "object" || typeof v.due !== "string") continue;
+        const entry = {
+          due: /^\d{4}-\d{2}-\d{2}$/.test(v.due) ? v.due : todayStr(),
+          interval: Number.isFinite(Number(v.interval)) && Number(v.interval) >= 0 ? Math.floor(Number(v.interval)) : 0,
+          reps: Number.isFinite(Number(v.reps)) && Number(v.reps) >= 0 ? Math.floor(Number(v.reps)) : 0
+        };
+        if (v.meta && typeof v.meta === "object") entry.meta = v.meta;
+        base.srs[k] = entry;
+      }
+    }
     return base;
   };
+  function todayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+  function addDaysStr(dateStr, days) {
+    const parts = String(dateStr || todayStr()).split("-").map(Number);
+    const dt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+    dt.setDate(dt.getDate() + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  }
   try {
     const rawSaved = localStorage.getItem(STORAGE_KEY);
     if (rawSaved) state = window.normalizeState(JSON.parse(rawSaved));
-    else state.masteredKanji = state.masteredKanji || [];
+    else {
+      state.masteredKanji = state.masteredKanji || [];
+      state.srs = state.srs || {};
+    }
   } catch (e) {
     state.masteredKanji = state.masteredKanji || [];
+    state.srs = state.srs || {};
   }
+
+  // ---- SRS (Spaced Repetition) helpers ----
+  const SRS_INTERVALS = [1, 3, 7, 14, 30, 60];
+  let srsNewLimit = 20;
+  let srsSessionStats = { done: 0, remembered: 0, forgot: 0 };
+
+  function syncWrongToSrs() {
+    state.srs = state.srs || {};
+    let changed = false;
+    const today = todayStr();
+    (state.wrong || []).forEach((w) => {
+      if (!w || !w.id) return;
+      const key = `wrong:${w.id}`;
+      if (!state.srs[key]) {
+        state.srs[key] = {
+          due: today,
+          interval: 0,
+          reps: 0,
+          meta: {
+            kind: "wrong",
+            badge: `錯題・${w.level || w.typeLabel || "複習"}`,
+            q: w.prompt || "",
+            sub: w.typeLabel || "",
+            a: w.answer || "",
+            speak: w.speak || ""
+          }
+        };
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  function buildSrsDailyQueue(limitOverride) {
+    syncWrongToSrs();
+    const today = todayStr();
+    const cap = Number.isFinite(limitOverride) ? limitOverride : srsNewLimit;
+    const dueReviews = [];
+    const newCards = [];
+    for (const [key, entry] of Object.entries(state.srs || {})) {
+      if (!entry || !entry.due || entry.due > today) continue;
+      const item = { srsKey: key, entry };
+      if ((entry.reps || 0) === 0 && (entry.interval || 0) === 0) newCards.push(item);
+      else dueReviews.push(item);
+    }
+    dueReviews.sort((a, b) => a.entry.due.localeCompare(b.entry.due));
+    const cappedNew = newCards.slice(0, cap);
+    return {
+      queue: dueReviews.concat(cappedNew),
+      reviewCount: dueReviews.length,
+      newCount: cappedNew.length,
+      totalNew: newCards.length
+    };
+  }
+
+  function rateSrsCard(key, remembered) {
+    const entry = state.srs && state.srs[key];
+    if (!entry) return null;
+    const today = todayStr();
+    if (remembered) {
+      const idx = Math.min(entry.reps || 0, SRS_INTERVALS.length - 1);
+      const nextInt = SRS_INTERVALS[idx];
+      entry.reps = (entry.reps || 0) + 1;
+      entry.interval = nextInt;
+      entry.due = addDaysStr(today, nextInt);
+    } else {
+      entry.reps = 0;
+      entry.interval = 1;
+      entry.due = addDaysStr(today, 1);
+    }
+    saveState();
+    return entry;
+  }
+
+  function updateSrsBadges() {
+    const info = buildSrsDailyQueue();
+    const n = info.queue.length;
+    const fcBadge = document.getElementById("srsDueBadge");
+    if (fcBadge) fcBadge.textContent = String(n);
+    const pBtn = document.getElementById("progressSrsBtn");
+    if (pBtn) pBtn.textContent = `今日複習（${n}）`;
+    const pDesc = document.getElementById("progressSrsDesc");
+    if (pDesc) {
+      const total = Object.keys(state.srs || {}).length;
+      pDesc.textContent = `總共 ${total} 張複習卡 · 今日到期 ${info.reviewCount} ＋ 新卡 ${info.newCount}（遺忘曲線 1→3→7→14→30→60 日）。`;
+    }
+    const qSum = document.getElementById("srsQueueSummary");
+    if (qSum) {
+      qSum.textContent = `今日到期 ${info.reviewCount} · 新卡 ${info.newCount}${info.totalNew > info.newCount ? `（尚餘 ${info.totalNew - info.newCount} 張明日排入）` : ""}`;
+    }
+  }
+
+  function toggleSrsEntry(key, meta) {
+    state.srs = state.srs || {};
+    if (state.srs[key]) {
+      delete state.srs[key];
+      saveState();
+      updateSrsBadges();
+      return false;
+    }
+    state.srs[key] = { due: todayStr(), interval: 0, reps: 0, meta };
+    saveState();
+    updateSrsBadges();
+    return true;
+  }
+
+  window.__nihongoSrs = {
+    todayStr,
+    addDaysStr,
+    SRS_INTERVALS,
+    syncWrongToSrs,
+    buildSrsDailyQueue,
+    rateSrsCard,
+    toggleSrsEntry
+  };
 
   // ---- HTML & Ruby helpers ----
   const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -505,6 +650,7 @@
             </div>
             <div class="vocab-actions">
               <button type="button" class="icon-btn" data-speak="${esc(cleanVocabSpeak(v))}">🔊 發音</button>
+              <button type="button" class="icon-btn ${state.srs && state.srs[`vocab:${v.id}`] ? "learned" : ""}" data-srs-vocab="${esc(v.id)}">${state.srs && state.srs[`vocab:${v.id}`] ? "✓ 已入複習" : "＋ 複習"}</button>
               <button type="button" class="icon-btn ${isMas ? "learned" : ""}" data-master-vocab="${esc(v.id)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
             </div>
           </article>`;
@@ -569,6 +715,24 @@
       if (searchInput) searchInput.value = tag;
       vocabQuery = tag;
       refreshVocab(true);
+      return;
+    }
+    const srsBtn = e.target.closest("[data-srs-vocab]");
+    if (srsBtn) {
+      const id = srsBtn.dataset.srsVocab;
+      const v = vocabFiltered.find((x) => x.id === id);
+      if (!v) return;
+      const added = toggleSrsEntry(`vocab:${id}`, {
+        kind: "vocab",
+        badge: `單字・${v.level}`,
+        q: v.jp,
+        sub: `${v.kana}${v.romaji ? " · " + v.romaji : ""}`,
+        a: v.meaning,
+        speak: cleanVocabSpeak(v)
+      });
+      srsBtn.classList.toggle("learned", added);
+      srsBtn.textContent = added ? "✓ 已入複習" : "＋ 複習";
+      showToast(added ? "已加入今日複習隊列" : "已從複習隊列移除");
       return;
     }
     const mBtn = e.target.closest("[data-master-vocab]");
@@ -751,6 +915,7 @@
             </div>
             <div class="vocab-actions">
               <button type="button" class="icon-btn" data-speak="${esc(firstSpeak)}">🔊 讀例句</button>
+              <button type="button" class="icon-btn ${state.srs && state.srs[`grammar:${g.id}`] ? "learned" : ""}" data-srs-grammar="${esc(g.id)}">${state.srs && state.srs[`grammar:${g.id}`] ? "✓ 已入複習" : "＋ 複習"}</button>
               <button type="button" class="icon-btn ${isMas ? "learned" : ""}" data-master-grammar="${esc(g.id)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
             </div>
           </article>`;
@@ -797,6 +962,25 @@
     );
   });
   document.getElementById("grammarGrid")?.addEventListener("click", (e) => {
+    const srsBtn = e.target.closest("[data-srs-grammar]");
+    if (srsBtn) {
+      const id = srsBtn.dataset.srsGrammar;
+      const g = grammarFiltered.find((x) => x.id === id);
+      if (!g) return;
+      const exSample = Array.isArray(g.ex) && g.ex.length ? `${stripRuby(g.ex[0][0])}（${g.ex[0][1] || ""}）` : "";
+      const added = toggleSrsEntry(`grammar:${id}`, {
+        kind: "grammar",
+        badge: `文法・${g.level}`,
+        q: g.pattern,
+        sub: g.form ? `接續：${g.form}` : "",
+        a: g.meaning + (exSample ? ` — 例：${exSample}` : ""),
+        speak: Array.isArray(g.ex) && g.ex.length ? stripRuby(g.ex[0][0]) : g.pattern.replace(/[〜~～]/g, "")
+      });
+      srsBtn.classList.toggle("learned", added);
+      srsBtn.textContent = added ? "✓ 已入複習" : "＋ 複習";
+      showToast(added ? "已加入今日複習隊列" : "已從複習隊列移除");
+      return;
+    }
     const mBtn = e.target.closest("[data-master-grammar]");
     if (!mBtn) return;
     const id = mBtn.dataset.masterGrammar;
@@ -1166,6 +1350,7 @@
             <button type="button" class="btn btn-primary" data-speak="${esc(k.c)}">🔊 讀漢字</button>
             <button type="button" class="btn" id="kanjiStrokeBtn" data-kstroke="${esc(k.c)}">✍️ 筆順動畫</button>
             ${speakSample !== k.c ? `<button type="button" class="btn" data-speak="${esc(speakSample)}">🔊 訓讀示範</button>` : ""}
+            <button type="button" class="btn ${state.srs && state.srs[`kanji:${k.c}`] ? "btn-success" : ""}" id="kanjiSrsToggleBtn" data-kchar="${esc(k.c)}">${state.srs && state.srs[`kanji:${k.c}`] ? "✓ 已入複習" : "＋ 加入複習"}</button>
             <button type="button" class="btn ${isMas ? "btn-success" : ""}" id="kanjiMasterToggleBtn" data-kchar="${esc(k.c)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
             <button type="button" class="split-collapse-btn" data-split-toggle="kanjiDetailBox" data-expand="0">收起 ▲</button>
           </div>
@@ -1210,6 +1395,26 @@
     if (strokeBtn) {
       const k = (kanjiData || []).find((x) => x.c === strokeBtn.dataset.kstroke);
       if (k) openKanjiStrokeModal(k);
+      return;
+    }
+    const srsBtn = e.target.closest("#kanjiSrsToggleBtn");
+    if (srsBtn) {
+      const ch = srsBtn.dataset.kchar;
+      const k = (kanjiData || []).find((x) => x.c === ch);
+      if (!k) return;
+      const onStr = (k.on || []).join("、") || "—";
+      const kunStr = (k.kun || []).join("、") || "—";
+      const added = toggleSrsEntry(`kanji:${ch}`, {
+        kind: "kanji",
+        badge: `漢字・${k.lvl}`,
+        q: k.c,
+        sub: `音：${onStr} ｜ 訓：${kunStr}`,
+        a: k.m,
+        speak: k.c
+      });
+      srsBtn.classList.toggle("btn-success", added);
+      srsBtn.textContent = added ? "✓ 已入複習" : "＋ 加入複習";
+      showToast(added ? "已加入今日複習隊列" : "已從複習隊列移除");
       return;
     }
     const btn = e.target.closest("#kanjiMasterToggleBtn");
@@ -2597,13 +2802,28 @@
   // ---- TAB 7: FLASHCARDS ----
   async function rebuildFlashcards(doShuffle = false) {
     const lvFilter = document.getElementById("fcLevelFilter");
+    const onlyNewLine = document.getElementById("fcOnlyNewLine");
+    const srsBar = document.getElementById("srsBar");
+    const fcControls = document.getElementById("fcControls");
+    const srsControls = document.getElementById("srsControls");
     const onlyNew = Boolean(document.getElementById("fcOnlyNew")?.checked);
+    const isSrs = fcDeck === "srs";
+
     if (lvFilter) {
       lvFilter.style.display = fcDeck === "vocab" || fcDeck === "grammar" ? "flex" : "none";
     }
+    if (onlyNewLine) onlyNewLine.style.display = isSrs ? "none" : "inline-flex";
+    if (srsBar) srsBar.style.display = isSrs ? "flex" : "none";
+    if (fcControls) fcControls.style.display = isSrs ? "none" : "flex";
+    if (srsControls) srsControls.style.display = isSrs ? "flex" : "none";
 
     let pool = [];
-    if (fcDeck === "hiragana") {
+    if (isSrs) {
+      const info = buildSrsDailyQueue();
+      pool = info.queue;
+      srsSessionStats = { done: 0, remembered: 0, forgot: 0 };
+      updateSrsBadges();
+    } else if (fcDeck === "hiragana") {
       const mas = new Set(state.masteredHira);
       pool = ALL_KANA.filter((k) => !onlyNew || !mas.has(k.id));
     } else if (fcDeck === "katakana") {
@@ -2628,6 +2848,7 @@
 
   function currentFcSpeakText(item) {
     if (!item) return "";
+    if (fcDeck === "srs") return (item.entry && item.entry.meta && item.entry.meta.speak) || "";
     if (fcDeck === "hiragana" || fcDeck === "katakana") return item.hira;
     if (fcDeck === "vocab") return cleanVocabSpeak(item);
     if (Array.isArray(item.ex) && item.ex.length) return stripRuby(item.ex[0][0]);
@@ -2643,17 +2864,49 @@
     const meaning = document.getElementById("fcMeaning");
     const hint = document.getElementById("fcHint");
     const gotBtn = document.getElementById("fcGotItBtn");
+    const srsShowBtn = document.getElementById("srsShowAnsBtn");
+    const srsForgotBtn = document.getElementById("srsForgotBtn");
+    const srsRememberBtn = document.getElementById("srsRememberBtn");
+    const srsSpeakBtn = document.getElementById("srsSpeakBtn");
     if (!main) return;
 
     if (!fcItems.length) {
       if (counter) counter.textContent = "第 0 / 0 張";
       if (badge) badge.textContent = "完成";
-      main.style.fontSize = "28px";
-      main.textContent = "🎉 此範圍已全部掌握！";
-      if (sub) sub.style.display = "none";
-      if (meaning) {
-        meaning.style.display = "block";
-        meaning.textContent = "可取消勾選「只練未掌握」或切換其他等級溫習。";
+      main.style.fontSize = "26px";
+      if (fcDeck === "srs") {
+        const hasAnySrs = Object.keys(state.srs || {}).length > 0;
+        if (srsSessionStats.done > 0) {
+          main.textContent = `🎉 今日複習完成！共溫習 ${srsSessionStats.done} 張`;
+          if (sub) {
+            sub.style.display = "block";
+            sub.textContent = `✓ 記得 ${srsSessionStats.remembered} 張 · ✗ 唔記得 ${srsSessionStats.forgot} 張`;
+          }
+          if (meaning) {
+            meaning.style.display = "block";
+            meaning.textContent = "系統已按遺忘曲線排定下次到期日，聽日再繼續！";
+          }
+        } else {
+          main.textContent = hasAnySrs ? "🎉 今日到期複習已完成！" : "📭 暫時未有複習卡";
+          if (sub) sub.style.display = "none";
+          if (meaning) {
+            meaning.style.display = "block";
+            meaning.textContent = hasAnySrs
+              ? "所有排程卡片未到期，聽日再嚟或喺詞彙／文法／漢字頁加入更多卡片。"
+              : "去詞彙、文法或漢字頁撳「＋ 複習」，或者做小測驗（答錯會自動加入）。";
+          }
+        }
+        if (srsShowBtn) srsShowBtn.style.display = "none";
+        if (srsForgotBtn) srsForgotBtn.style.display = "none";
+        if (srsRememberBtn) srsRememberBtn.style.display = "none";
+        if (srsSpeakBtn) srsSpeakBtn.disabled = true;
+      } else {
+        main.textContent = "🎉 此範圍已全部掌握！";
+        if (sub) sub.style.display = "none";
+        if (meaning) {
+          meaning.style.display = "block";
+          meaning.textContent = "可取消勾選「只練未掌握」或切換其他等級溫習。";
+        }
       }
       if (hint) hint.textContent = "";
       if (gotBtn) gotBtn.disabled = true;
@@ -2661,11 +2914,32 @@
     }
 
     if (gotBtn) gotBtn.disabled = false;
+    if (srsSpeakBtn) srsSpeakBtn.disabled = false;
     if (fcIndex >= fcItems.length) fcIndex = 0;
     const item = fcItems[fcIndex];
     if (counter) counter.textContent = `第 ${(fcIndex + 1).toLocaleString()} / ${fcItems.length.toLocaleString()} 張`;
 
-    if (fcDeck === "hiragana" || fcDeck === "katakana") {
+    if (fcDeck === "srs") {
+      const entry = item.entry || {};
+      const m = entry.meta || {};
+      const reps = entry.reps || 0;
+      const nextInt = SRS_INTERVALS[Math.min(reps, SRS_INTERVALS.length - 1)];
+      badge.textContent = `${m.badge || "複習"}${reps > 0 ? ` · 第${reps + 1}次` : " · 新卡"}`;
+      const qText = m.q || item.srsKey;
+      main.style.fontSize = qText.length > 18 ? "20px" : qText.length > 6 ? "28px" : "42px";
+      main.textContent = qText;
+      sub.textContent = m.sub || "";
+      meaning.textContent = m.a || "";
+      if (srsShowBtn) srsShowBtn.style.display = fcFlipped ? "none" : "inline-flex";
+      if (srsForgotBtn) {
+        srsForgotBtn.style.display = fcFlipped ? "inline-flex" : "none";
+        srsForgotBtn.textContent = "✗ 唔記得（1日後）";
+      }
+      if (srsRememberBtn) {
+        srsRememberBtn.style.display = fcFlipped ? "inline-flex" : "none";
+        srsRememberBtn.textContent = `✓ 記得（${nextInt}日後）`;
+      }
+    } else if (fcDeck === "hiragana" || fcDeck === "katakana") {
       const ch = fcDeck === "hiragana" ? item.hira : item.kata;
       const other = fcDeck === "hiragana" ? `片假名：${item.kata}` : `平假名：${item.hira}`;
       badge.textContent = fcDeck === "hiragana" ? `平假名・${item.row}` : `片假名・${item.row}`;
@@ -2694,7 +2968,11 @@
 
     sub.style.display = fcFlipped && sub.textContent ? "block" : "none";
     meaning.style.display = fcFlipped ? "block" : "none";
-    hint.textContent = fcFlipped ? "再次點擊翻回正面" : "點擊卡片翻開答案";
+    hint.textContent = fcFlipped
+      ? fcDeck === "srs"
+        ? "請喺下方選擇「記得」或「唔記得」"
+        : "再次點擊翻回正面"
+      : "點擊卡片翻開答案";
   }
 
   document.getElementById("fcDeckSwitch")?.addEventListener("click", (e) => {
@@ -2728,6 +3006,43 @@
   });
   document.getElementById("fcSpeakBtn")?.addEventListener("click", () => {
     if (fcItems.length) speakJP(currentFcSpeakText(fcItems[fcIndex]));
+  });
+  document.getElementById("srsSpeakBtn")?.addEventListener("click", () => {
+    if (fcItems.length) {
+      const txt = currentFcSpeakText(fcItems[fcIndex]);
+      if (txt) speakJP(txt);
+    }
+  });
+  document.getElementById("srsShowAnsBtn")?.addEventListener("click", () => {
+    if (!fcItems.length || fcDeck !== "srs") return;
+    fcFlipped = true;
+    renderFlashcard();
+  });
+  function handleSrsRate(remembered) {
+    if (!fcItems.length || fcDeck !== "srs") return;
+    const item = fcItems[fcIndex];
+    rateSrsCard(item.srsKey, remembered);
+    srsSessionStats.done += 1;
+    if (remembered) srsSessionStats.remembered += 1;
+    else srsSessionStats.forgot += 1;
+    fcItems.splice(fcIndex, 1);
+    if (fcIndex >= fcItems.length) fcIndex = 0;
+    fcFlipped = false;
+    updateSrsBadges();
+    renderFlashcard();
+  }
+  document.getElementById("srsForgotBtn")?.addEventListener("click", () => handleSrsRate(false));
+  document.getElementById("srsRememberBtn")?.addEventListener("click", () => handleSrsRate(true));
+  document.getElementById("srsNewLimitSelect")?.addEventListener("change", (e) => {
+    srsNewLimit = parseInt(e.target.value, 10) || 20;
+    if (fcDeck === "srs") rebuildFlashcards(false);
+    else updateSrsBadges();
+  });
+  document.getElementById("progressSrsBtn")?.addEventListener("click", () => {
+    fcDeck = "srs";
+    document.querySelectorAll("#fcDeckSwitch [data-deck]").forEach((b) => b.classList.toggle("active", b.dataset.deck === "srs"));
+    document.querySelector('.nav-btn[data-tab="flashcards"]')?.click();
+    rebuildFlashcards(false);
   });
   document.getElementById("fcNextStillBtn")?.addEventListener("click", () => {
     if (!fcItems.length) return;
@@ -3010,7 +3325,9 @@
       state.wrong = (state.wrong || []).filter((w) => w.id !== q.id);
       state.wrong.push(q);
       if (state.wrong.length > 300) state.wrong = state.wrong.slice(-300);
+      syncWrongToSrs();
       saveState();
+      updateSrsBadges();
     }
 
     const nextLabel = quizIdx + 1 >= quizQuestions.length ? "查看成績 →" : "下一題 →";
@@ -3101,6 +3418,7 @@
 
     const wrongBadge = document.getElementById("wrongBadge");
     if (wrongBadge) wrongBadge.textContent = String((state.wrong || []).length);
+    updateSrsBadges();
 
     // Weighted overall progress across Kana (25%), Vocab (45%), Grammar (30%)
     const kanaRatio = (hiraCount + kataCount) / 92;
@@ -3382,6 +3700,8 @@
         syncVoiceUI();
         if (engineSelect) engineSelect.value = state.speechEngine || "system";
         saveState();
+        syncWrongToSrs();
+        updateSrsBadges();
         renderKanaGrid();
         refreshVocab(false);
         refreshGrammar(false);
@@ -3402,6 +3722,8 @@
     state = window.normalizeState(null);
     if (notesEl) notesEl.value = "";
     saveState();
+    syncWrongToSrs();
+    updateSrsBadges();
     renderKanaGrid();
     refreshVocab(true);
     refreshGrammar(true);
