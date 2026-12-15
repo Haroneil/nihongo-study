@@ -900,8 +900,12 @@
     });
 
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="card" style="color:var(--text-muted);">找不到相符的動詞。</div>';
-      detailEl.innerHTML = '<div style="color:var(--text-muted); text-align:center; padding:24px;">請嘗試其他搜尋字詞或等級。</div>';
+      const lvlLabel = verbLevel === "ALL" ? "全部等級" : esc(verbLevel);
+      listEl.innerHTML = `<div class="card" style="color:var(--text-muted);">找不到相符的動詞（目前篩選：${lvlLabel}）。</div>`;
+      detailEl.innerHTML =
+        verbLevel !== "ALL"
+          ? `<div style="color:var(--text-muted); text-align:center; padding:24px;">而家只係睇緊 ${lvlLabel}，試下轉「全部等級」或者改搜尋字詞。</div>`
+          : '<div style="color:var(--text-muted); text-align:center; padding:24px;">請嘗試其他搜尋字詞。</div>';
       updateVerbToggle();
       return;
     }

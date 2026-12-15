@@ -195,7 +195,7 @@
     "levels": "N5–N1",
     "count": 18,
     "url": "grammar-auxiliary.json",
-    "bytes": 142272
+    "bytes": 142302
   },
   {
     "id": "living-e887aae68891e4bb8be7b4b9",
@@ -375,7 +375,7 @@
     "levels": "N5–N2",
     "count": 56,
     "url": "particle-guide.json",
-    "bytes": 163879
+    "bytes": 163339
   },
   {
     "id": "register-guide",
