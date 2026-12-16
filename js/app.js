@@ -5,7 +5,7 @@
   const APP_VER = "v3.2.2";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.15";
+  const APP_VERSION = "2026.12.16";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
