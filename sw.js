@@ -8,7 +8,9 @@ const CORE_ASSETS = [
   "./index.html",
   "./manifest.json",
   "./icon.svg",
-  "./js/app.js"
+  "./js/app.js",
+  "./js/pitch-accent.js",
+  "./pitch-accent.html"
 ];
 
 const DATA_ASSETS = [
