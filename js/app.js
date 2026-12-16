@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.6.2";
+  const APP_VER = "v3.6.3";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -3983,6 +3983,9 @@
 
   function mockSaveAndClearInMemory() {
     if (mockDraft && mockDraft.status === "in_progress") {
+      // 切卷／離開時暫停計時：記低剩餘時間，返嚟續考先再倒數。
+      mockDraft.remainingMs = Math.max(0, (mockDraft.deadlineAt || Date.now()) - Date.now());
+      mockDraft.paused = true;
       mockWriteDraft(mockDraft, mockActiveLevel);
     }
     mockStopTimer();
@@ -4082,6 +4085,11 @@
     const samePaper = !saved?.paperId || saved.paperId === mockPaper.id;
     if (saved && samePaper && saved.revision === mockPaper.revision && saved.status === "in_progress") {
       mockDraft = saved;
+      if (mockDraft.paused) {
+        mockDraft.deadlineAt = Date.now() + Math.max(0, mockDraft.remainingMs || 0);
+        mockDraft.paused = false;
+        mockWriteDraft(mockDraft, targetLv);
+      }
       if (mockDraft.deadlineAt <= Date.now()) {
         mockSettleAndSubmit("timeout");
         return;
