@@ -1225,6 +1225,20 @@
     #bookReader .br-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
     #bookReader .br-controls .input-box { flex: 1 1 180px; min-width: 160px; }
     #bookReader .br-controls select.input-box { flex: 0 1 auto; }
+    #brLesson figure > .jp[role="button"] { cursor: pointer; }
+    #brLookup {
+      box-sizing: border-box; width: min(26rem, 92vw); max-width: 92vw;
+      max-height: 80vh; max-height: 80dvh; overflow: auto; overscroll-behavior: contain;
+      margin: auto; padding: 0; border: 1px solid var(--border); border-radius: 16px;
+      background: var(--surface); color: var(--text); overflow-wrap: anywhere;
+    }
+    #brLookup::backdrop { background: rgb(0 0 0 / 42%); }
+    #brLookup > div { position: sticky; top: 0; display: flex; align-items: center;
+      justify-content: space-between; background: var(--surface); padding: 8px 14px; }
+    #brLookup main { padding: 0 14px 14px; }
+    #brLookup section { border-top: 1px solid var(--border); padding: 12px 0; }
+    #brLookup section strong { font: bold 1.4rem var(--font-jp); }
+    #brLookup button { min-height: 44px; }
     #bookReader figure { margin: 12px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
     #bookReader figure small { display: block; font-size: 13px; color: var(--text-muted); }
     #bookReader figure p { margin: 8px 0; }

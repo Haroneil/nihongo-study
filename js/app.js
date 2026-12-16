@@ -1970,6 +1970,7 @@
     const reader = document.getElementById("bookReader");
     if (!reader) return;
     reader.classList.toggle("hide-practice", bookReaderHidePractice);
+    syncLookupTargets();
     reader.querySelectorAll("figure.revealed").forEach((f) => f.classList.remove("revealed"));
   }
 
@@ -2449,6 +2450,185 @@
     }
   }
 
+  // Book examples only. Keep renderRuby's DOM intact, including line breaks and rt.
+  const lookupSelector = "#brLesson figure > .jp";
+  let lookupIndexPromise;
+  let lookupDialog;
+
+  function lookupKey(s) {
+    return s.normalize("NFC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+  }
+
+  function getLookupIndex() {
+    if (!lookupIndexPromise) {
+      lookupIndexPromise = ensureVocab("ALL").then(() => {
+        const entries = new Map();
+        let max = 0;
+        for (const level of LEVELS) {
+          for (const v of vocabByLevel[level]) {
+            for (const key of new Set([v.jp, v.kana].map(s => lookupKey((s || "").trim())))) {
+              if (!key) continue;
+              if (!entries.has(key)) entries.set(key, []);
+              entries.get(key).push(v);
+              max = Math.max(max, key.length);
+            }
+          }
+        }
+        return { entries, max };
+      }).catch(error => {
+        lookupIndexPromise = null; // fetchJSON also evicts failed requests.
+        throw error;
+      });
+    }
+    return lookupIndexPromise;
+  }
+
+  // One ruby = one indivisible unit. Adjacent units can form a longer word.
+  function lookupUnits(line, event) {
+    const units = [];
+    const range = document.createRange();
+    let hit = -1;
+    for (const node of line.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        let offset = 0;
+        for (const char of node.data) {
+          if (event && hit < 0) {
+            range.setStart(node, offset);
+            range.setEnd(node, offset + char.length);
+            if (Array.from(range.getClientRects()).some(r =>
+              event.clientX >= r.left && event.clientX < r.right &&
+              event.clientY >= r.top && event.clientY < r.bottom)) hit = units.length;
+          }
+          units.push({ base: char });
+          offset += char.length;
+        }
+      } else if (node.nodeName === "RUBY") {
+        if (event && node.contains(event.target)) hit = units.length;
+        units.push({ base: node.firstChild.textContent, rt: node.querySelector("rt").textContent });
+      }
+    }
+    return { units, hit };
+  }
+
+  function lookupMatches(units, index) {
+    const matches = [];
+    for (let i = 0; i < units.length;) {
+      let base = "", reading = "", annotated = false, best;
+      for (let j = i; j < units.length; j++) {
+        const unit = units[j];
+        base += unit.base;
+        const key = lookupKey(base);
+        if (key.length > index.max) break;
+        reading += unit.rt || unit.base;
+        annotated = annotated || !!unit.rt;
+        const candidates = index.entries.get(key);
+        if (!candidates) continue;
+        // Explicit ruby resolves homographs. Never silently substitute another reading.
+        const rows = annotated ? candidates.filter(v => lookupKey(v.kana || "") === lookupKey(reading)) : candidates;
+        if (rows.length) best = { start: i, end: j + 1, base, rows };
+      }
+      if (best) matches.push(best);
+      i = best ? best.end : i + 1;
+    }
+    return matches;
+  }
+
+  function closeLookup() {
+    if (!lookupDialog) return;
+    lookupDialog.close();
+    lookupDialog.remove();
+    lookupDialog = null;
+  }
+
+  function syncLookupTargets() {
+    closeLookup();
+    document.querySelectorAll(lookupSelector).forEach(line => {
+      if (bookReaderHidePractice) {
+        line.removeAttribute("role");
+        line.removeAttribute("tabindex");
+        line.removeAttribute("title");
+      } else {
+        line.setAttribute("role", "button");
+        line.tabIndex = 0;
+        line.title = "撳生字查詞，或按 Enter 查看全句詞彙";
+      }
+    });
+  }
+
+  function renderLookupWord(v) {
+    const card = document.createElement("section");
+    const key = "vocab:" + v.id;
+    card.innerHTML = '<strong lang="ja">' + esc(v.jp) + '</strong> <span lang="ja">' +
+      esc(v.kana) + '</span><div>' + esc(v.pos || "未標詞性") + ' · ' + esc(v.level) +
+      '</div><p>' + esc(v.meaning) + '</p><button type="button" class="btn">＋ 複習</button>';
+    const add = card.querySelector("button");
+    function markAdded() {
+      add.disabled = true;
+      add.textContent = "✓ 已入複習";
+    }
+    if (state.srs?.[key]) markAdded();
+    add.onclick = () => {
+      // toggleSrsEntry removes existing cards. Lookup is strictly add-only.
+      if (!state.srs?.[key]) {
+        toggleSrsEntry(key, {
+          kind: "vocab", badge: "單字・" + v.level, q: v.jp,
+          sub: v.kana + (v.romaji ? " · " + v.romaji : ""),
+          a: v.meaning, speak: cleanVocabSpeak(v)
+        });
+      }
+      markAdded();
+    };
+    return card;
+  }
+
+  async function openLookup(line, event) {
+    const { units, hit } = lookupUnits(line, event);
+    if (event && hit < 0) return;
+    closeLookup();
+    const dialog = document.createElement("dialog");
+    lookupDialog = dialog;
+    dialog.id = "brLookup";
+    dialog.setAttribute("aria-label", "例句查詞");
+    dialog.innerHTML = '<div><button type="button" class="btn" autofocus>關閉</button>' +
+      '<strong>例句查詞</strong></div><main aria-live="polite">載入詞彙中…</main>';
+    const body = dialog.querySelector("main");
+    dialog.querySelector("button").onclick = closeLookup;
+    dialog.onclick = e => {
+      if (e.target === dialog) closeLookup();
+    };
+    dialog.oncancel = e => { e.preventDefault(); closeLookup(); };
+    dialog.onkeydown = e => { if (e.key === "Escape") e.stopPropagation(); };
+    document.body.append(dialog);
+    dialog.showModal();
+    let index;
+    try {
+      index = await getLookupIndex();
+    } catch {
+      body.textContent = "未能載入詞庫。請檢查連線或離線下載，關閉後再試。";
+      return;
+    }
+    if (dialog !== lookupDialog || !line.isConnected || bookReaderHidePractice) return;
+    const matches = lookupMatches(units, index);
+    const ids = new Set();
+    body.textContent = "";
+    for (const { start, end, rows } of matches) {
+      if (hit >= 0 && (hit < start || hit >= end)) continue;
+      for (const v of rows) {
+        if (ids.has(v.id)) continue;
+        ids.add(v.id);
+        body.append(renderLookupWord(v));
+      }
+    }
+    if (!ids.size) body.textContent = "未搵到相符詞條。活用形或專名可能未收錄。";
+  }
+
+  document.getElementById("bookReader")?.addEventListener("keydown", e => {
+    const line = e.target.closest(lookupSelector);
+    if (!line || bookReaderHidePractice || !["Enter", " "].includes(e.key)) return;
+    e.preventDefault();
+    if (!e.repeat) openLookup(line);
+  });
+
   function renderBookLessonHTML(lesson) {
     bookReaderExamples = [];
     bookReaderQuestions = lesson.questions || [];
@@ -2586,6 +2766,7 @@
     const lesson = bookReaderLessons[idx];
     const lessonEl = document.getElementById("brLesson");
     if (lessonEl) lessonEl.innerHTML = renderBookLessonHTML(lesson);
+    syncLookupTargets();
     const statusEl = document.getElementById("brStatus");
     if (statusEl) statusEl.textContent = "";
     const prevBtn = document.getElementById("brPrevBtn");
@@ -2670,6 +2851,7 @@
 
   function closeBookReader(clearHash) {
     stopBookReaderAudio();
+    closeLookup();
     bookReaderTopic = null;
     bookReaderLessons = [];
     bookReaderIndex = -1;
@@ -2759,6 +2941,12 @@
     const fig = e.target.closest("#brLesson figure");
     if (fig && bookReaderHidePractice && !e.target.closest("button, a")) {
       fig.classList.toggle("revealed");
+      return;
+    }
+    const lookupLine = e.target.closest(lookupSelector);
+    if (lookupLine && !bookReaderHidePractice) {
+      if (!window.getSelection()?.isCollapsed) return;
+      openLookup(lookupLine, e.detail ? e : null);
       return;
     }
     const quizOpt = e.target.closest(".quiz-opt");
