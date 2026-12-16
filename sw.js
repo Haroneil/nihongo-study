@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.2.9";
+const APP_VERSION = "v3.3.0";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -8,7 +8,9 @@ const CORE_ASSETS = [
   "./index.html",
   "./manifest.json",
   "./icon.svg",
-  "./js/app.js"
+  "./js/app.js",
+  "./js/pitch-accent.js",
+  "./pitch-accent.html"
 ];
 
 const DATA_ASSETS = [
@@ -19,6 +21,8 @@ const DATA_ASSETS = [
   "./data/kanjivg-LICENSE.txt",
   "./data/verbs.json",
   "./data/kana-words.json",
+  "./data/pitch.json",
+  "./data/license-pitch-accent.txt",
   "./data/grammar_deep.json",
   "./data/vocab_n5.json",
   "./data/vocab_n4.json",

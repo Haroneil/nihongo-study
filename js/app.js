@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.2.9";
+  const APP_VER = "v3.3.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -679,6 +679,24 @@
     return base.concat(ext);
   }
 
+  // ---- Pitch accent (Kanjium CC BY-SA 4.0; see data/license-pitch-accent.txt) ----
+  let pitchData = null;
+  let pitchMode = "line";
+  try { pitchMode = localStorage.getItem("nihongo:pitchMode") || "line"; } catch (e) {}
+  if (!["line", "number", "color", "off"].includes(pitchMode)) pitchMode = "line";
+  async function ensurePitch() {
+    if (pitchData || pitchMode === "off") return;
+    try { pitchData = await fetchJSON("./data/pitch.json"); }
+    catch (e) { pitchData = {}; }
+  }
+  function pitchHtmlFor(v) {
+    if (pitchMode === "off" || !pitchData || !window.PitchAccent) return "";
+    const accents = pitchData[v.id];
+    if (!accents) return "";
+    const h = window.PitchAccent.html(v.kana, accents, pitchMode);
+    return h ? `<div class="vocab-pitch">${h}</div>` : "";
+  }
+
   async function refreshVocab(resetPage = true) {
     const grid = document.getElementById("vocabGrid");
     const countEl = document.getElementById("vocabCount");
@@ -688,7 +706,7 @@
 
     initVocabCategories();
     try {
-      await ensureVocab(vocabLevel);
+      await Promise.all([ensureVocab(vocabLevel), ensurePitch()]);
     } catch (e) {
       showToast("離線狀態下部分詞庫未能載入，現顯示內建詞彙。");
     }
@@ -759,6 +777,7 @@
                 <div>
                   <p class="vocab-jp">${esc(v.jp)}</p>
                   <div class="vocab-kana">${esc(v.kana)}${posLabel ? `<span class="pos-tag">${esc(posLabel)}</span>` : ""}</div>
+                  ${pitchHtmlFor(v)}
                   ${v.romaji ? `<div class="vocab-romaji">${esc(v.romaji)}</div>` : ""}
                 </div>
                 <span class="jlpt-badge jlpt-${esc(v.level)}">${esc(v.level)}</span>
@@ -795,6 +814,20 @@
     document.querySelectorAll("#vocabLevels [data-level]").forEach((b) => b.classList.toggle("active", b === btn));
     refreshVocab(true);
   });
+  const pitchModeSelect = document.getElementById("pitchModeSelect");
+  if (pitchModeSelect) {
+    pitchModeSelect.value = pitchMode;
+    pitchModeSelect.addEventListener("change", async () => {
+      pitchMode = pitchModeSelect.value;
+      try { localStorage.setItem("nihongo:pitchMode", pitchMode); } catch (e) {}
+      await ensurePitch();
+      renderVocabSlice(
+        document.getElementById("vocabGrid"),
+        document.getElementById("vocabCount"),
+        document.getElementById("vocabMoreBtn")
+      );
+    });
+  }
   document.getElementById("vocabSortSelect")?.addEventListener("change", (e) => {
     vocabSort = e.target.value;
     vocabSeed = Math.random();
@@ -4735,6 +4768,7 @@
     "./data/kanjivg.json",
     "./data/verbs.json",
     "./data/kana-words.json",
+    "./data/pitch.json",
     "./data/grammar_deep.json",
     "./data/jlpt-mock/n1-01.json",
     ...LEVELS.flatMap((lv) => {

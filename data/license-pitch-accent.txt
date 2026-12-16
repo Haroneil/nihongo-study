@@ -1,0 +1,10 @@
+Pitch accent data (data/pitch.json)
+Source: Kanjium project, data/source_files/raw/accents.txt
+  https://github.com/mifunetoshiro/kanjium
+Pitch accent notation provided by Uros O. through his free database,
+as credited in the Kanjium README.
+License: Creative Commons Attribution-ShareAlike 4.0 International
+  https://creativecommons.org/licenses/by-sa/4.0/
+Adaptation: matched by exact word + reading against this app's
+vocabulary (N5-N1); accent values unchanged. This adapted dataset
+is offered under the same CC BY-SA 4.0 license.

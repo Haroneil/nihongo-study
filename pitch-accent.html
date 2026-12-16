@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日語高低重音與音調</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.7 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;max-width:760px;margin:auto;padding:20px;color:#182032;background:#f6f7fb}
+section{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+button,select{font:inherit;padding:8px}
+.example{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+.pitch-display{font-size:1.4em}
+summary{cursor:pointer}
+a{color:#2563eb}
+.note{font-size:.9em;opacity:.8}
+@media (prefers-color-scheme:dark){
+ body{color:#e8ebf4;background:#141824}
+ section{background:#1e2436;box-shadow:none}
+ a{color:#7aa7ff}
+}
+</style>
+</head>
+<body>
+<a href="index.html">← 返回主頁</a>
+<h1>日語高低重音與音調</h1>
+<p>東京式標準日語・N5–N1 共通基礎</p>
+<section><h2>1. 音拍與重音核</h2><p>日語以音拍計算節奏。きゃ 是一拍；ん、っ、長音各佔一拍。重音數字表示第幾拍後下降；0 表示沒有詞彙下降點（平板型）。N 拍理論上有 N+1 種型。未知重音唔可以填 0——0 係已知平板型，未知應留空。</p></section>
+<section><h2>2. 四大類型與三種標記</h2>
+<label>顯示方式 <select id="mode"><option value="number">數字</option><option value="line" selected>高低線</option><option value="color">顏色</option></select></label>
+<p>紅橙＝高，藍＝低；例子附助詞 が，方便分辨尾高與平板。詞彙分頁嘅詞卡可以用同一套顯示方式，喺篩選列揀「重音」模式。</p>
+<div id="examples"></div>
+<p>高低係相對音高，唔係大聲細聲。</p></section>
+<section><h2>3. 同音異義詞</h2><div id="pairs"></div><p>橋與端單獨讀時高低排列相同，接助詞先見到分別。語境亦有助理解。</p></section>
+<section><h2>4. 句子語調</h2><p>そうですか ↗ 可以表示確認；そうですか ↘ 可以表示接受資訊。箭嘴只係示意，實際語調受語境影響。單字重音唔等於整句語調，亦唔能夠單靠 H/L 合成自然語音。</p></section>
+<section><h2>5. 自我測驗</h2>
+<details><summary>平板型接 が 會唔會因詞彙重音下降？</summary>唔會；平板型冇詞彙下降點。</details>
+<details><summary>たまご [2] 第幾拍後下降？</summary>第二拍 ま 後下降。</details>
+<details><summary>きょう 有幾拍？</summary>兩拍：きょ、う。</details>
+<details><summary>橋 [2] 與端 [0] 點分？</summary>接 が 後，橋下降，端維持高音。</details>
+<details><summary>未知重音可唔可以填 0？</summary>唔可以；0 係已知平板型，未知應留空或 null。</details>
+</section>
+<p class="note">詞卡重音資料來源：<a href="https://github.com/mifunetoshiro/kanjium">Kanjium</a>（重音標示由 Uros O. 提供），CC BY-SA 4.0。覆蓋 N5–N1 詞彙約 72%（15,703／21,651，以詞形＋讀音完全吻合匹配）；多重音詞會逐項顯示，未有可靠資料嘅詞唔顯示，唔估、唔填 0。</p>
+<script src="js/pitch-accent.js"></script>
+<script>
+const groups={examples:[["桜","さくら",0,"平板型"],["枕","まくら",1,"頭高型"],["卵","たまご",2,"中高型"],["男","おとこ",3,"尾高型"]],pairs:[["箸","はし",1,"筷子"],["橋","はし",2,"橋樑"],["端","はし",0,"邊緣"]]};
+function draw(){for(const [id,items] of Object.entries(groups)){const el=document.getElementById(id);el.replaceChildren();for(const [word,kana,a,meaning] of items){const row=document.createElement("div");row.className="example";const label=document.createElement("span");label.textContent=word+"・"+meaning;row.append(label,PitchAccent.render(kana,a,document.getElementById("mode").value,true));el.append(row);}}}
+document.getElementById("mode").addEventListener("change",draw);draw();
+</script>
+</body>
+</html>

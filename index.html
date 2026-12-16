@@ -1818,6 +1818,7 @@
       <button class="nav-btn" data-tab="books">教材冊</button>
       <button class="nav-btn" data-tab="flashcards">閃卡練習</button>
       <button class="nav-btn" data-tab="quiz">小測驗</button>
+      <a class="nav-btn" href="pitch-accent.html" style="text-decoration:none;">高低重音</a>
       <button class="nav-btn" data-tab="progress">進度與離線設定</button>
     </div>
   </nav>
@@ -1912,7 +1913,7 @@
       <div class="panel-header">
         <div>
           <h2 class="panel-title">JLPT N5–N1 核心詞彙與漢字</h2>
-          <p class="panel-desc">涵蓋入門到高級必備單字與日常會話，支援按等級、主題及關鍵字篩選。</p>
+          <p class="panel-desc">涵蓋入門到高級必備單字與日常會話，支援按等級、主題及關鍵字篩選。詞卡附東京式高低重音（覆蓋約 72%，資料來源 Kanjium，CC BY-SA 4.0；未有資料嘅詞唔顯示）。</p>
         </div>
       </div>
 
@@ -1939,6 +1940,12 @@
           <option value="gojuon-desc">ん 五十音逆序（ん→あ）</option>
           <option value="level-gojuon">📊 按級數＋五十音</option>
           <option value="original">📖 原本教材順序</option>
+        </select>
+        <select class="input-box" id="pitchModeSelect" aria-label="重音顯示方式" title="詞卡高低重音顯示（東京式，資料：Kanjium CC BY-SA 4.0）">
+          <option value="line">重音：高低線</option>
+          <option value="number">重音：數字</option>
+          <option value="color">重音：顏色</option>
+          <option value="off">重音：關閉</option>
         </select>
         <button type="button" class="icon-btn" id="vocabShuffleBtn">🔀 重新洗牌</button>
         <span class="count-text" id="vocabCount"></span>
@@ -3236,6 +3243,7 @@
     });
 
   </script>
+  <script src="js/pitch-accent.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
