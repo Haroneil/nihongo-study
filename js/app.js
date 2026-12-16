@@ -184,7 +184,7 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
   }
 
-  const RUBY_RE = /([^\s\[\]ぁ-ゖァ-ヺー。、！？「」（）()，,＿_]+)\[([^\]]+)\]/g;
+  const RUBY_RE = /([^\s\[\]。、！？「」（）()，,＿_]+)\[([ぁ-ゖァ-ヺー]+)\]/g;
   function renderRuby(input) {
     const str = String(input == null ? "" : input);
     let out = "";
@@ -2497,7 +2497,9 @@
           html += `<small class="${kanaCls}">${esc(row.reading)}</small>`;
         }
         if (row.zh) html += `<p>${esc(row.zh)}</p>`;
-        if (row.note) html += `<small>${esc(row.note)}</small>`;
+        if (row.note && /Tatoeba|CC BY/.test(row.note)) {
+          html += `<details class="br-attrib"><summary>出處</summary><small>${esc(row.note)}</small></details>`;
+        } else if (row.note) html += `<small>${esc(row.note)}</small>`;
         html += `<button type="button" class="btn btn-primary br-listen-btn" data-ex-idx="${exIdx}">${row.audio ? "聽音調示範" : "朗讀"}</button>`;
         html += `</figure>`;
       });
