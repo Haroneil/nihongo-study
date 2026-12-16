@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.2.9";
+  const APP_VER = "v3.2.9-pitch.1";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -715,6 +715,21 @@
     renderVocabSlice(grid, countEl, moreBtn);
   }
 
+  // GPT pitch review branch: preference independent of learning state.
+  const pitchModes = ["line", "number", "color", "off"];
+  let pitchMode = "line";
+  try { const saved = localStorage.getItem("nihongo:pitch-mode"); if (pitchModes.includes(saved)) pitchMode = saved; } catch (_) {}
+  const pitchSelect = document.getElementById("pitchMode");
+  if (pitchSelect) {
+    pitchSelect.value = pitchMode;
+    pitchSelect.addEventListener("change", () => {
+      if (!pitchModes.includes(pitchSelect.value)) return;
+      pitchMode = pitchSelect.value;
+      try { localStorage.setItem("nihongo:pitch-mode", pitchMode); } catch (_) {}
+      const grid = document.getElementById("vocabGrid");
+      if (grid) renderVocabSlice(grid, document.getElementById("vocabCount"), document.getElementById("vocabMoreBtn"));
+    });
+  }
   function renderVocabSlice(grid, countEl, moreBtn) {
     const total = vocabFiltered.length;
     const slice = vocabFiltered.slice(0, vocabShown);
@@ -759,6 +774,7 @@
                 <div>
                   <p class="vocab-jp">${esc(v.jp)}</p>
                   <div class="vocab-kana">${esc(v.kana)}${posLabel ? `<span class="pos-tag">${esc(posLabel)}</span>` : ""}</div>
+                  <div class="vocab-pitch" data-pitch-slot></div>
                   ${v.romaji ? `<div class="vocab-romaji">${esc(v.romaji)}</div>` : ""}
                 </div>
                 <span class="jlpt-badge jlpt-${esc(v.level)}">${esc(v.level)}</span>
@@ -777,6 +793,19 @@
           </article>`;
       })
       .join("");
+
+    if (pitchMode !== "off" && window.PitchAccent) {
+      grid.querySelectorAll("[data-pitch-slot]").forEach((slot, i) => {
+        const v = slice[i];
+        const accents = Array.isArray(v.accent) ? v.accent : [v.accent];
+        const valid = [...new Set(accents)].filter(a => PitchAccent.pattern(v.kana, a));
+        for (const a of valid.length ? valid : [null]) {
+          const line = document.createElement("div");
+          line.append(PitchAccent.render(v.kana, a, pitchMode, false));
+          slot.append(line);
+        }
+      });
+    }
 
     if (moreBtn) {
       if (vocabShown < total) {
