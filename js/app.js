@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.2.3";
+  const APP_VER = "v3.2.4";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -3402,10 +3402,359 @@
     ["tai", "たい形（想做）"]
   ];
 
+  let quizDrillType = "all";
+
+  function blankTargetRubySafe(jpWithRuby, targetPlain) {
+    if (!jpWithRuby || !targetPlain) return null;
+    const str = String(jpWithRuby);
+    const re = new RegExp(RUBY_RE.source, "g");
+    const tokens = [];
+    let last = 0;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      if (m.index > last) {
+        for (const ch of str.slice(last, m.index)) tokens.push({ raw: ch, plain: ch });
+      }
+      tokens.push({ raw: m[0], plain: m[1] });
+      last = m.index + m[0].length;
+    }
+    if (last < str.length) {
+      for (const ch of str.slice(last)) tokens.push({ raw: ch, plain: ch });
+    }
+    for (let i = 0; i < tokens.length; i++) {
+      let acc = "";
+      for (let j = i; j < tokens.length; j++) {
+        acc += tokens[j].plain;
+        if (acc === targetPlain) {
+          return (
+            tokens.slice(0, i).map((t) => t.raw).join("") +
+            "（　）" +
+            tokens.slice(j + 1).map((t) => t.raw).join("")
+          );
+        }
+        if (acc.length >= targetPlain.length) break;
+      }
+    }
+    return null;
+  }
+
+  const DRILL_ADJS = [
+    { id: "takai", dict: "高い", rd: "たかい", type: "i", level: "N5", m: "高／貴" },
+    { id: "yasui", dict: "安い", rd: "やすい", type: "i", level: "N5", m: "平" },
+    { id: "oishii", dict: "美味しい", rd: "おいしい", type: "i", level: "N5", m: "好食" },
+    { id: "atarashii", dict: "新しい", rd: "あたらしい", type: "i", level: "N5", m: "新" },
+    { id: "isogashii", dict: "忙しい", rd: "いそがしい", type: "i", level: "N5", m: "忙" },
+    { id: "ii", dict: "いい", rd: "いい", type: "i", level: "N5", m: "好（例外：よ〜）" },
+    { id: "kirei", dict: "きれい", rd: "きれい", type: "na", level: "N5", m: "靚／乾淨" },
+    { id: "shizuka", dict: "静か", rd: "しずか", type: "na", level: "N5", m: "靜" },
+    { id: "genki", dict: "元気", rd: "げんき", type: "na", level: "N5", m: "精神" },
+    { id: "suki", dict: "好き", rd: "すき", type: "na", level: "N5", m: "鍾意" },
+    { id: "kirai", dict: "嫌い", rd: "きらい", type: "na", level: "N5", m: "討厭" },
+    { id: "yuumei", dict: "有名", rd: "ゆうめい", type: "na", level: "N5", m: "出名" },
+    { id: "kakkoii", dict: "かっこいい", rd: "かっこいい", type: "i", level: "N4", m: "型仔（例外：かっこよ〜）" },
+    { id: "yasashii", dict: "優しい", rd: "やさしい", type: "i", level: "N4", m: "溫柔" },
+    { id: "kibishii", dict: "厳しい", rd: "きびしい", type: "i", level: "N4", m: "嚴格" },
+    { id: "mezurashii", dict: "珍しい", rd: "めずらしい", type: "i", level: "N4", m: "罕見" },
+    { id: "benri", dict: "便利", rd: "べんり", type: "na", level: "N4", m: "方便" },
+    { id: "kantan", dict: "簡単", rd: "かんたん", type: "na", level: "N4", m: "簡單" },
+    { id: "taisetsu", dict: "大切", rd: "たいせつ", type: "na", level: "N4", m: "重要" },
+    { id: "anzen", dict: "安全", rd: "あんぜん", type: "na", level: "N4", m: "安全" },
+    { id: "surudoi", dict: "鋭い", rd: "するどい", type: "i", level: "N3", m: "銳利" },
+    { id: "shitashii", dict: "親しい", rd: "したしい", type: "i", level: "N3", m: "親近" },
+    { id: "tokui", dict: "得意", rd: "とくい", type: "na", level: "N3", m: "擅長" },
+    { id: "nigate", dict: "苦手", rd: "にがて", type: "na", level: "N3", m: "唔擅長" },
+    { id: "fukuzatsu", dict: "複雑", rd: "ふくざつ", type: "na", level: "N3", m: "複雜" },
+    { id: "shoujiki", dict: "正直", rd: "しょうじき", type: "na", level: "N3", m: "老實" },
+    { id: "teinei", dict: "丁寧", rd: "ていねい", type: "na", level: "N3", m: "有禮／細心" },
+    { id: "urayamashii", dict: "羨ましい", rd: "うらやましい", type: "i", level: "N2", m: "羨慕" },
+    { id: "ayashii", dict: "怪しい", rd: "あやしい", type: "i", level: "N2", m: "可疑" },
+    { id: "tashika", dict: "確か", rd: "たしか", type: "na", level: "N2", m: "確實" },
+    { id: "kuchioshii", dict: "悔しい", rd: "くやしい", type: "i", level: "N2", m: "唔甘心" },
+    { id: "kenkyo", dict: "謙虚", rd: "けんきょ", type: "na", level: "N1", m: "謙虛" },
+    { id: "kuchikatai", dict: "乏しい", rd: "とぼしい", type: "i", level: "N1", m: "缺乏" }
+  ];
+
+  const ADJ_FORMS = [
+    { key: "neg", label: "否定形（〜くない／〜じゃない）" },
+    { key: "past", label: "過去形（〜かった／〜だった）" },
+    { key: "pastNeg", label: "過去否定（〜くなかった／〜じゃなかった）" },
+    { key: "te", label: "て形（連接）" },
+    { key: "ba", label: "ば形（假定）" }
+  ];
+
+  function conjAdj(a, formKey) {
+    if (a.type === "i") {
+      let stem;
+      if (a.dict === "いい") stem = "よ";
+      else if (a.dict === "かっこいい") stem = "かっこよ";
+      else stem = a.dict.slice(0, -1);
+      if (formKey === "neg") return stem + "くない";
+      if (formKey === "past") return stem + "かった";
+      if (formKey === "pastNeg") return stem + "くなかった";
+      if (formKey === "te") return stem + "くて";
+      if (formKey === "ba") return stem + "ければ";
+    } else {
+      const stem = a.dict;
+      if (formKey === "neg") return stem + "じゃない";
+      if (formKey === "past") return stem + "だった";
+      if (formKey === "pastNeg") return stem + "じゃなかった";
+      if (formKey === "te") return stem + "で";
+      if (formKey === "ba") return stem + "なら";
+    }
+    return a.dict;
+  }
+
+  function adjDistractors(a, formKey, ans) {
+    const cands = new Set();
+    if (a.type === "i") {
+      const rawStem = a.dict.slice(0, -1);
+      if (a.dict === "いい" || a.dict === "かっこいい") {
+        cands.add(rawStem + "くない");
+        cands.add(rawStem + "かった");
+        cands.add(rawStem + "くて");
+        cands.add(rawStem + "ければ");
+      }
+      cands.add(a.dict + "じゃない");
+      cands.add(a.dict + "だった");
+      cands.add(a.dict + "で");
+      for (const f of ADJ_FORMS) {
+        if (f.key !== formKey) cands.add(conjAdj(a, f.key));
+      }
+    } else {
+      cands.add(a.dict + "くない");
+      cands.add(a.dict + "かった");
+      cands.add(a.dict + "くて");
+      cands.add(a.dict + "ければ");
+      for (const f of ADJ_FORMS) {
+        if (f.key !== formKey) cands.add(conjAdj(a, f.key));
+      }
+    }
+    cands.delete(ans);
+    return shuffle(Array.from(cands)).slice(0, 3);
+  }
+
+  function buildAdjDrillQuestions(level, count) {
+    const pool = level === "ALL" ? DRILL_ADJS : DRILL_ADJS.filter((a) => a.level === level);
+    const src = pool.length ? pool : DRILL_ADJS;
+    const combos = [];
+    for (const a of src) {
+      for (const f of ADJ_FORMS) combos.push({ a, f });
+    }
+    return shuffle(combos).slice(0, count).map(({ a, f }) => {
+      const ans = conjAdj(a, f.key);
+      const dist = adjDistractors(a, f.key, ans);
+      const isIrreg = a.dict === "いい" || a.dict === "かっこいい";
+      const explain = a.type === "i"
+        ? (isIrreg
+            ? `「${a.dict}」屬例外い形容詞，詞幹要改為「${a.dict === "いい" ? "よ" : "かっこよ"}」再接活用，所以係「${ans}」。`
+            : `「${a.dict}」係い形容詞（去い加活用尾），${f.label}為「${ans}」。`)
+        : `「${a.dict}」係な形容詞（即使尾音有い亦唔係い形容詞），${f.label}為「${ans}」。`;
+      return {
+        id: `drill:adj:${a.id}:${f.key}`,
+        typeLabel: `形容詞活用・${a.level}`,
+        prompt: `「${a.dict}${a.rd !== a.dict ? `[${a.rd}]` : ""}」（${a.m}）嘅「${f.label}」係？`,
+        options: shuffle([ans, ...dist]),
+        answer: ans,
+        explain,
+        speak: ans
+      };
+    });
+  }
+
+  const DRILL_KEIGO = [
+    { id: "iku-sonkei", level: "N4", plain: "行[い]く／来[く]る／いる", kind: "尊敬語", ans: "いらっしゃる", opp: "参る", note: "對長輩或客人講「去／嚟／喺度」用尊敬語いらっしゃる。" },
+    { id: "iku-kenjo", level: "N4", plain: "行[い]く／来[く]る", kind: "謙讓語", ans: "参[まい]る", opp: "いらっしゃる", note: "講自己去或嚟時貶低自己用謙讓語参る（まいり）。" },
+    { id: "iru-kenjo", level: "N4", plain: "いる", kind: "謙讓語", ans: "おる", opp: "いらっしゃる", note: "謙讓語「おる」常用於「〜ております」講自己喺度或狀態。" },
+    { id: "suru-sonkei", level: "N4", plain: "する", kind: "尊敬語", ans: "なさる", opp: "いたす", note: "對方做某事用尊敬語なさる（例：どうなさいますか）。" },
+    { id: "suru-kenjo", level: "N4", plain: "する", kind: "謙讓語", ans: "いたす", opp: "なさる", note: "自己做某事用謙讓語いたす（例：確認いたします）。" },
+    { id: "iu-sonkei", level: "N4", plain: "言[い]う", kind: "尊敬語", ans: "おっしゃる", opp: "申す", note: "長輩或客人講嘢用尊敬語おっしゃる。" },
+    { id: "iu-kenjo", level: "N4", plain: "言[い]う", kind: "謙讓語", ans: "申[もう]す", opp: "おっしゃる", note: "自稱姓名或自己講法用謙讓語申す（例：田中と申します）。" },
+    { id: "miru-sonkei", level: "N4", plain: "見[み]る", kind: "尊敬語", ans: "ご覧[らん]になる", opp: "拝見する", note: "請對方睇用尊敬語ご覧になる（ごらんになる）。" },
+    { id: "miru-kenjo", level: "N4", plain: "見[み]る", kind: "謙讓語", ans: "拝見[はいけん]する", opp: "ご覧になる", note: "自己睇對方嘅資料或作品用謙讓語拝見する。" },
+    { id: "taberu-sonkei", level: "N4", plain: "食[た]べる／飲[の]む", kind: "尊敬語", ans: "召[め]し上[あ]がる", opp: "いただく", note: "請對方食或飲用尊敬語召し上がる（めしあがる）。" },
+    { id: "taberu-kenjo", level: "N4", plain: "食[た]べる／飲[の]む", kind: "謙讓語", ans: "いただく", opp: "召し上がる", note: "自己食、飲或收受時用謙讓語いただく。" },
+    { id: "shiru-sonkei", level: "N3", plain: "知[し]っている", kind: "尊敬語", ans: "ご存[ぞん]じだ", opp: "存じ上げる", note: "問對方識唔識／知唔知用「ご存じですか」。" },
+    { id: "shiru-kenjo", level: "N3", plain: "知[し]っている", kind: "謙讓語", ans: "存[ぞん]じ上[あ]げる", opp: "ご存じだ", note: "認識對方或知道對方事蹟用謙讓語存じ上げる。" },
+    { id: "kiku-kenjo", level: "N3", plain: "聞[き]く／尋[たず]ねる", kind: "謙讓語", ans: "伺[うかが]う", opp: "お聞きになる", note: "向人請教、打聽或拜訪用謙讓語伺う（うかがう）。" },
+    { id: "ageru-kenjo", level: "N3", plain: "あげる", kind: "謙讓語", ans: "差[さ]し上[あ]げる", opp: "くださる", note: "自己送嘢畀上級或客人用謙讓語差し上げる。" },
+    { id: "kureru-sonkei", level: "N4", plain: "くれる", kind: "尊敬語", ans: "くださる", opp: "差し上げる", note: "長輩或客人畀自己嘢或幫忙做某事用尊敬語くださる。" },
+    { id: "yomu-kenjo", level: "N2", plain: "読[よ]む", kind: "謙讓語", ans: "拝読[はいどく]する", opp: "お読みになる", note: "拜讀對方嘅信件或著作用謙讓語拝読する。" },
+    { id: "au-kenjo", level: "N3", plain: "会[あ]う", kind: "謙讓語", ans: "お目[め]にかかる", opp: "お会いになる", note: "自己見長輩或客人用謙讓語「お目にかかる」。" },
+    { id: "neru-sonkei", level: "N3", plain: "寝[ね]る", kind: "尊敬語", ans: "お休[やす]みになる", opp: "休ませていただく", note: "對對方講瞓覺或休息用尊敬語「お休みになる」。" },
+    { id: "kiru-sonkei", level: "N2", plain: "着[き]る", kind: "尊敬語", ans: "お召[め]しになる", opp: "着用する", note: "指尊長著衫用尊敬語「お召しになる」。" },
+    { id: "morau-kenjo", level: "N2", plain: "もらう", kind: "謙讓語", ans: "頂戴[ちょうだい]する", opp: "お受け取りになる", note: "收受尊長給予之物用較書面嘅謙讓語「頂戴する」。" },
+    { id: "kiku-sonkei", level: "N2", plain: "聞[き]く（音樂／演講）", kind: "謙讓語", ans: "拝聴[はいちょう]する", opp: "お聞きになる", note: "恭敬聆聽對方發言或演奏用謙讓語「拝聴する」。" },
+    { id: "shinu-sonkei", level: "N2", plain: "死[し]ぬ", kind: "尊敬語", ans: "お亡[な]くなりになる", opp: "他界する", note: "委婉敬稱他人離世用「お亡くなりになる」。" },
+    { id: "uketsukeru-kenjo", level: "N1", plain: "受[う]け取[と]る／聞[き]く", kind: "謙讓語", ans: "拝受[はいじゅ]する", opp: "お受け取りになる", note: "書面正式接收尊長信件或物件用謙讓語「拝受する」。" }
+  ];
+
+  function buildKeigoDrillQuestions(level, count) {
+    const pool = level === "ALL" ? DRILL_KEIGO : DRILL_KEIGO.filter((k) => k.level === level);
+    const src = pool.length ? pool : DRILL_KEIGO;
+    const allForms = DRILL_KEIGO.map((k) => stripRuby(k.ans));
+    return shuffle(src).slice(0, count).map((k) => {
+      const ansPlain = stripRuby(k.ans);
+      const dist = [k.opp];
+      for (const f of shuffle(allForms)) {
+        if (f !== ansPlain && !dist.includes(f)) {
+          dist.push(f);
+          if (dist.length === 3) break;
+        }
+      }
+      return {
+        id: `drill:keigo:${k.id}`,
+        typeLabel: `敬語轉換・${k.level}`,
+        prompt: `「${k.plain}」嘅「${k.kind}」係邊個？`,
+        options: shuffle([k.ans, ...dist]),
+        answer: k.ans,
+        explain: k.note,
+        speak: ansPlain
+      };
+    });
+  }
+
+  const DRILL_PARTICLES = [
+    { id: "p-n5-1", level: "N5", prompt: "私[わたし]（　）学生[がくせい]です。", ans: "は", c: ["は", "を", "へ", "で"], speak: "わたしはがくせいです", explain: "「は」標示句子主題「至於我呢，係學生」。" },
+    { id: "p-n5-2", level: "N5", prompt: "毎朝[まいあさ]パン（　）食[た]べます。", ans: "を", c: ["を", "に", "へ", "から"], speak: "まいあさぱんをたべます", explain: "「を」標示他動詞「食べる」嘅直接對象。" },
+    { id: "p-n5-3", level: "N5", prompt: "図書館[としょかん]（　）本[ほん]を読[よ]みます。", ans: "で", c: ["で", "を", "へ", "が"], speak: "としょかんでほんをよみます", explain: "「で」標示進行動作（讀書）嘅場所。" },
+    { id: "p-n5-4", level: "N5", prompt: "机[つくえ]の上[うえ]にペン（　）あります。", ans: "が", c: ["が", "を", "で", "へ"], speak: "つくえのうえにぺんがあります", explain: "存在句「〜に〜がある」用「が」標示存在主體。" },
+    { id: "p-n5-5", level: "N5", prompt: "七時[しちじ]（　）起[お]きます。", ans: "に", c: ["に", "を", "で", "へ"], speak: "しちじにおきます", explain: "具體時間點「七時」後面接「に」。" },
+    { id: "p-n5-6", level: "N5", prompt: "来週[らいしゅう]京都[きょうと]（　）行[い]きます。", ans: "へ", c: ["へ", "を", "で", "から"], speak: "らいしゅうきょうとへいきます", explain: "「へ」標示移動動詞「行く」嘅方向／目的地。" },
+    { id: "p-n5-7", level: "N5", prompt: "友達[ともだち]（　）映画[えいが]を見[み]ました。", ans: "と", c: ["と", "を", "へ", "に"], speak: "ともだちとえいがをみました", explain: "「と」標示一齊做動作嘅同伴。" },
+    { id: "p-n5-8", level: "N5", prompt: "九時[くじ]（　）五時[ごじ]まで働[はたら]きます。", ans: "から", c: ["から", "を", "へ", "に"], speak: "くじからごじまではたらきます", explain: "「〜から〜まで」表示時間起點到終點。" },
+    { id: "p-n4-1", level: "N4", prompt: "バス（　）空港[くうこう]へ行[い]きます。", ans: "で", c: ["で", "を", "が", "へ"], speak: "ばすでくうこうへいきます", explain: "「で」標示交通工具／手段。" },
+    { id: "p-n4-2", level: "N4", prompt: "電車[でんしゃ]（　）乗[の]ります。", ans: "に", c: ["に", "を", "で", "から"], speak: "でんしゃにのります", explain: "動詞「乗る」固定配助詞「に」標示乘搭對象。" },
+    { id: "p-n4-3", level: "N4", prompt: "駅[えき]（　）降[お]ります。", ans: "で", c: ["で", "を", "へ", "と"], speak: "えきでおります", explain: "「（交通工具）を降りる」但落車地點／車站用「駅で降りる」。" },
+    { id: "p-n4-4", level: "N4", prompt: "日本語[にほんご]（　）話[はな]せます。", ans: "が", c: ["が", "を", "に", "へ"], speak: "にほんごがはなせます", explain: "可能形「話せる」常用「が」標示能力對象。" },
+    { id: "p-n4-5", level: "N4", prompt: "壁[かべ]にポスター（　）貼[は]ってあります。", ans: "が", c: ["が", "を", "で", "へ"], speak: "かべにぽすたーがはってあります", explain: "「〜てある」表示人為動作後留下嘅狀態，對象用「が」。" },
+    { id: "p-n4-6", level: "N4", prompt: "雨[あめ]（　）中止[ちゅうし]になりました。", ans: "で", c: ["で", "を", "へ", "と"], speak: "あめでちゅうしになりました", explain: "「で」可標示導致結果（中止）嘅原因。" },
+    { id: "p-n4-7", level: "N4", prompt: "終電[しゅうでん]（　）間[ま]に合[あ]いました。", ans: "に", c: ["に", "を", "で", "から"], speak: "しゅうでんにまにあいました", explain: "「〜に間に合う」固定配「に」表示趕得切嘅對象。" },
+    { id: "p-n4-8", level: "N4", prompt: "家[いえ]から駅[えき]（　）歩[ある]いて十分[じゅっぷん]です。", ans: "まで", c: ["まで", "を", "が", "と"], speak: "いえからえきまであるいてじゅっぷんです", explain: "「から〜まで」表示空間起點到終點。" },
+    { id: "p-n3-1", level: "N3", prompt: "先生[せんせい]（　）褒[ほ]められました。", ans: "に", c: ["に", "を", "で", "へ"], speak: "せんせいにほめられました", explain: "被動句用「に」標示動作施事者。" },
+    { id: "p-n3-2", level: "N3", prompt: "母[はは]に手伝[てつだ]い（　）頼[たの]まれました。", ans: "を", c: ["を", "で", "へ", "から"], speak: "ははにてつだいをたのみました", explain: "「頼まれる」嘅請求內容「手伝い」用「を」標示。" },
+    { id: "p-n3-3", level: "N3", prompt: "この曲[きょく]は若者[わかもの]（　）人気[にんき]があります。", ans: "に", c: ["に", "を", "へ", "から"], speak: "このきょくはわかものににんきがあります", explain: "「〜に人気がある」用「に」標示受邊個群體歡迎。" },
+    { id: "p-n3-4", level: "N3", prompt: "地震[じしん]（　）電車[でんしゃ]が止[と]まりました。", ans: "で", c: ["で", "を", "に", "へ"], speak: "じしんででんしゃがとまりました", explain: "「で」標示自然災害或事故作為停駛原因。" },
+    { id: "p-n3-5", level: "N3", prompt: "彼[かれ]の意見[いけん]（　）賛成[さんせい]です。", ans: "に", c: ["に", "を", "で", "から"], speak: "かれのいけんにさんせいです", explain: "「賛成する／賛成だ」固定配「に」表示贊成嘅對象。" },
+    { id: "p-n3-6", level: "N3", prompt: "牛乳[ぎゅうにゅう]（　）チーズを作[つく]ります。", ans: "から", c: ["から", "を", "に", "へ"], speak: "ぎゅうにゅうからちーずをつくります", explain: "質變原料（睇唔出原本形態）常用「から」。" },
+    { id: "p-n3-7", level: "N3", prompt: "木[き]（　）机[つくえ]を作[つく]りました。", ans: "で", c: ["で", "を", "に", "へ"], speak: "きでつくえをつくりました", explain: "物理材料（睇得出原本材質）用「で」。" },
+    { id: "p-n3-8", level: "N3", prompt: "事故[じこ]（　）道[みち]が混[こ]んでいます。", ans: "で", c: ["で", "を", "へ", "まで"], speak: "じこでみちがこんでいます", explain: "「で」標示造成塞車嘅原因。" },
+    { id: "p-n2-1", level: "N2", prompt: "計画[けいかく]（　）見直[みなお]す必要[ひつよう]があります。", ans: "を", c: ["を", "に", "で", "へ"], speak: "けいかくをみなおすひつようがあります", explain: "他動詞「見直す」嘅對象用「を」。" },
+    { id: "p-n2-2", level: "N2", prompt: "結果[けっか]（　）満足[まんぞく]しています。", ans: "に", c: ["に", "を", "で", "へ"], speak: "けっかにまんぞくしています", explain: "「〜に満足する」固定配「に」標示感到滿意嘅對象。" },
+    { id: "p-n2-3", level: "N2", prompt: "努力[どりょく]（　）実[みの]りました。", ans: "が", c: ["が", "を", "に", "へ"], speak: "どりょくがみのりました", explain: "自動詞「実る」（開花結果）嘅主語用「が」。" },
+    { id: "p-n2-4", level: "N2", prompt: "詳細[しょうさい]はメール（　）お知[し]らせします。", ans: "で", c: ["で", "を", "が", "へ"], speak: "しょうさいはめーるでおしらせします", explain: "「で」標示通知嘅媒介／工具（電郵）。" },
+    { id: "p-n2-5", level: "N2", prompt: "昨日[きのう]のこと（　）思[おも]い出[だ]しました。", ans: "を", c: ["を", "に", "で", "へ"], speak: "きのうのことをおもいだしました", explain: "「思い出す」係他動詞，諗起嘅內容用「を」。" },
+    { id: "p-n2-6", level: "N2", prompt: "彼[かれ]とは十年[じゅうねん]前[まえ]（　）知[し]り合[あ]いです。", ans: "から", c: ["から", "を", "へ", "まで"], speak: "かれとはじゅうねんまえからしりあいです", explain: "「から」標示狀態持續至今嘅起點。" },
+    { id: "p-n2-7", level: "N2", prompt: "全員[ぜんいん]（　）協力[きょうりょく]し合[あ]いました。", ans: "で", c: ["で", "を", "へ", "から"], speak: "ぜんいんできょうりょくしあいました", explain: "「全員で」用「で」標示共同行動嘅範圍／人數。" },
+    { id: "p-n2-8", level: "N2", prompt: "夕方[ゆうがた]（　）雨[あめ]が降[ふ]り続[つづ]きました。", ans: "まで", c: ["まで", "を", "に", "へ"], speak: "ゆうがたまであめがふりつづきました", explain: "「まで」標示持續動作「降る」嘅終點。" },
+    { id: "p-n1-1", level: "N1", prompt: "真相[しんそう]（　）明[あき]らかになりました。", ans: "が", c: ["が", "を", "で", "へ"], speak: "しんそうがあきらかになりました", explain: "自動詞表現「明らかになる」嘅主語用「が」。" },
+    { id: "p-n1-2", level: "N1", prompt: "予算[よさん]（　）見直[みなお]しを図[はか]ります。", ans: "の", c: ["の", "を", "で", "へ"], speak: "よさんのみなおしをはかります", explain: "名詞「予算」與名詞「見直し」之間用「の」連接。" },
+    { id: "p-n1-3", level: "N1", prompt: "住民[じゅうみん]の要望[ようぼう]（　）応[こた]えます。", ans: "に", c: ["に", "を", "で", "から"], speak: "じゅうみんのようぼうにこたえます", explain: "「〜に応える」固定配「に」表示回應要求／期待。" },
+    { id: "p-n1-4", level: "N1", prompt: "長[なが]い議論[ぎろん]（　）結論[けつろん]に至[いた]りました。", ans: "で", c: ["で", "を", "へ", "と"], speak: "ながいぎろんでけつろんにいたりました", explain: "「で」標示經過討論後達成結論嘅途徑／過程。" },
+    { id: "p-n1-5", level: "N1", prompt: "彼[かれ]の功績[こうせき]（　）たたえます。", ans: "を", c: ["を", "に", "で", "へ"], speak: "かれのこうせきをたたえます", explain: "他動詞「称える（たたえる）」嘅讚頌對象用「を」。" },
+    { id: "p-n1-6", level: "N1", prompt: "深夜[しんや]（　）及[およ]ぶ会議[かいぎ]が続[つづ]きました。", ans: "に", c: ["に", "を", "で", "から"], speak: "しんやにおよぶかいぎがつづきました", explain: "「〜に及ぶ」固定配「に」表示波及／延續到深夜。" },
+    { id: "p-n1-7", level: "N1", prompt: "この地方[ちほう]（　）伝[つた]わる祭[まつ]りです。", ans: "に", c: ["に", "を", "へ", "から"], speak: "このちほうにつたわるまつりです", explain: "「〜に伝わる」用「に」標示流傳存在嘅地域。" },
+    { id: "p-n1-8", level: "N1", prompt: "最後[さいご]（　）諦[あきら]めずにやり抜[ぬ]きました。", ans: "まで", c: ["まで", "を", "で", "へ"], speak: "さいごまであきらめずにやりぬきました", explain: "「最後まで」固定配「まで」表示堅持到最後一刻。" }
+  ];
+
+  function buildParticleDrillQuestions(level, count) {
+    const pool = level === "ALL" ? DRILL_PARTICLES : DRILL_PARTICLES.filter((p) => p.level === level);
+    const src = pool.length ? pool : DRILL_PARTICLES;
+    return shuffle(src).slice(0, count).map((p) => ({
+      id: `drill:particle:${p.id}`,
+      typeLabel: `助詞挖空・${p.level}`,
+      prompt: `揀最合適嘅助詞：\n${p.prompt}`,
+      options: shuffle(p.c),
+      answer: p.ans,
+      explain: p.explain,
+      speak: p.speak
+    }));
+  }
+
+  function buildClozeDrillQuestions(level, count) {
+    const vPool = getCombinedVocab(level);
+    const gPool = getCombinedGrammar(level);
+    const items = [];
+
+    for (const v of shuffle(vPool)) {
+      if (items.length >= count * 3) break;
+      const target = (v.jp || "").trim();
+      if (target.length < 2 || !Array.isArray(v.ex) || !v.ex.length) continue;
+      for (const pair of v.ex) {
+        if (!pair || !pair[0]) continue;
+        const blanked = blankTargetRubySafe(pair[0], target);
+        if (!blanked) continue;
+        const samePos = vPool.filter((x) => x.id !== v.id && x.jp && x.jp !== target && (!v.pos || x.pos === v.pos));
+        const sameLvl = vPool.filter((x) => x.id !== v.id && x.jp && x.jp !== target);
+        const dist = [];
+        for (const cand of shuffle(samePos.length >= 6 ? samePos : sameLvl)) {
+          if (!dist.includes(cand.jp)) {
+            dist.push(cand.jp);
+            if (dist.length === 3) break;
+          }
+        }
+        if (dist.length < 3) continue;
+        items.push({
+          id: `drill:cloze:${v.id}`,
+          typeLabel: `例句挖空・${v.level}`,
+          prompt: `揀最合適嘅詞語填入空位：\n${blanked}${pair[1] ? `\n（${pair[1]}）` : ""}`,
+          options: shuffle([target, ...dist]),
+          answer: target,
+          explain: `${v.jp}（${v.kana}）：${v.meaning}`,
+          speak: stripRuby(pair[0])
+        });
+        break;
+      }
+    }
+
+    for (const g of shuffle(gPool)) {
+      if (items.length >= count * 4) break;
+      const rawPat = String(g.pattern || "").split(/[\/／]/)[0].replace(/[〜~～・\s]/g, "").trim();
+      if (rawPat.length < 2 || !Array.isArray(g.ex) || !g.ex.length) continue;
+      for (const pair of g.ex) {
+        if (!pair || !pair[0]) continue;
+        const blanked = blankTargetRubySafe(pair[0], rawPat);
+        if (!blanked) continue;
+        const dist = [];
+        for (const cand of shuffle(gPool)) {
+          const cPat = String(cand.pattern || "").split(/[\/／]/)[0].replace(/[〜~～・\s]/g, "").trim();
+          if (cand.id !== g.id && cPat.length >= 2 && cPat !== rawPat && !dist.includes(cPat)) {
+            dist.push(cPat);
+            if (dist.length === 3) break;
+          }
+        }
+        if (dist.length < 3) continue;
+        items.push({
+          id: `drill:cloze:${g.id}`,
+          typeLabel: `例句挖空・${g.level}`,
+          prompt: `揀最合適嘅句型填入空位：\n${blanked}${pair[1] ? `\n（${pair[1]}）` : ""}`,
+          options: shuffle([rawPat, ...dist]),
+          answer: rawPat,
+          explain: `${g.pattern}：${g.meaning}`,
+          speak: stripRuby(pair[0])
+        });
+        break;
+      }
+    }
+
+    return shuffle(items).slice(0, count);
+  }
+
+  window.__nihongoDrill = {
+    blankTargetRubySafe,
+    buildAdjDrillQuestions,
+    buildKeigoDrillQuestions,
+    buildParticleDrillQuestions,
+    buildClozeDrillQuestions
+  };
+
   async function startQuiz() {
     const lvBar = document.getElementById("quizLevelFilter");
     if (lvBar) {
-      lvBar.style.display = quizMode === "vocab" || quizMode === "ex" || quizMode === "verb" ? "flex" : "none";
+      lvBar.style.display = quizMode === "vocab" || quizMode === "ex" || quizMode === "verb" || quizMode === "drill" ? "flex" : "none";
+    }
+    const drillBar = document.getElementById("quizDrillFilter");
+    if (drillBar) {
+      drillBar.style.display = quizMode === "drill" ? "flex" : "none";
     }
 
     quizIdx = 0;
@@ -3509,6 +3858,22 @@
           };
         })
         .filter(Boolean);
+    } else if (quizMode === "drill") {
+      if (quizDrillType === "all" || quizDrillType === "cloze") {
+        try { await ensureVocab(quizLevel); } catch (e) {}
+        try { await ensureGrammar(quizLevel); } catch (e) {}
+      }
+      if (quizDrillType === "cloze") qs = buildClozeDrillQuestions(quizLevel, 10);
+      else if (quizDrillType === "adj") qs = buildAdjDrillQuestions(quizLevel, 10);
+      else if (quizDrillType === "keigo") qs = buildKeigoDrillQuestions(quizLevel, 10);
+      else if (quizDrillType === "particle") qs = buildParticleDrillQuestions(quizLevel, 10);
+      else {
+        const clozeQs = buildClozeDrillQuestions(quizLevel, 3);
+        const adjQs = buildAdjDrillQuestions(quizLevel, 3);
+        const keigoQs = buildKeigoDrillQuestions(quizLevel, 2);
+        const partQs = buildParticleDrillQuestions(quizLevel, 2);
+        qs = shuffle([...clozeQs, ...adjQs, ...keigoQs, ...partQs]).slice(0, 10);
+      }
     } else if (quizMode === "wrong") {
       qs = shuffle(state.wrong || []).slice(0, 10);
     }
@@ -3663,6 +4028,13 @@
     if (!btn) return;
     quizLevel = btn.dataset.qlevel;
     document.querySelectorAll("#quizLevelFilter [data-qlevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    startQuiz();
+  });
+  document.getElementById("quizDrillFilter")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-qdrill]");
+    if (!btn) return;
+    quizDrillType = btn.dataset.qdrill;
+    document.querySelectorAll("#quizDrillFilter [data-qdrill]").forEach((b) => b.classList.toggle("active", b === btn));
     startQuiz();
   });
 

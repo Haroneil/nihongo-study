@@ -2104,12 +2104,13 @@
             <h2 class="panel-title">10 題快速小測驗</h2>
             <p class="panel-desc">假名、單字、文法練習題、動詞變化，答錯會自動加入錯題本。</p>
           </div>
-          <div class="segmented" id="quizModeSwitch">
+          <div class="segmented" id="quizModeSwitch" style="flex-wrap:wrap;">
             <button class="seg-btn active" data-qmode="hiragana">平假名</button>
             <button class="seg-btn" data-qmode="katakana">片假名</button>
             <button class="seg-btn" data-qmode="vocab">N5–N1 單字</button>
             <button class="seg-btn" data-qmode="ex">文法／讀音練習</button>
             <button class="seg-btn" data-qmode="verb">動詞變化</button>
+            <button class="seg-btn" data-qmode="drill">特訓</button>
             <button class="seg-btn" data-qmode="wrong">錯題本 <span id="wrongBadge" class="badge-count">0</span></button>
           </div>
         </div>
@@ -2121,6 +2122,14 @@
           <button class="cat-pill" data-qlevel="N3">N3</button>
           <button class="cat-pill" data-qlevel="N2">N2</button>
           <button class="cat-pill" data-qlevel="N1">N1</button>
+        </div>
+
+        <div class="cat-pills" id="quizDrillFilter" style="display:none;">
+          <button class="cat-pill active" data-qdrill="all">全部題型</button>
+          <button class="cat-pill" data-qdrill="cloze">例句挖空</button>
+          <button class="cat-pill" data-qdrill="adj">形容詞活用</button>
+          <button class="cat-pill" data-qdrill="keigo">敬語轉換</button>
+          <button class="cat-pill" data-qdrill="particle">助詞挖空</button>
         </div>
 
         <div class="card" id="quizCard">
