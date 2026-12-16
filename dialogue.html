@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="にほんごN5-N1" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>情境分支對話｜にほんご ゼロから</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f0f2f8;
+      --text: #182032;
+      --text-muted: #5b657a;
+      --primary: #e11d48;
+      --primary-hover: #be123c;
+      --primary-soft: #ffe4e9;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --success: #059669;
+      --success-soft: #d1fae5;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+      --font-jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding-top: env(safe-area-inset-top);
+    }
+    .header-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+    .brand-badge {
+      width: 38px; height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #e11d48, #fb7185);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-jp);
+      font-weight: 700;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); margin: 0; }
+    .offline-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--success-soft); color: #065f46;
+    }
+    .offline-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+    .nav-bar { background: var(--surface); border-bottom: 1px solid var(--border); }
+    .nav-inner {
+      max-width: 1040px; margin: 0 auto; padding: 8px 12px;
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    }
+    .nav-inner::-webkit-scrollbar { display: none; }
+    .nav-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: inherit; font-size: 14px; font-weight: 600;
+      padding: 9px 14px; border-radius: var(--radius-sm);
+      cursor: pointer; white-space: nowrap; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: background 0.15s, color 0.15s; min-height: 40px;
+    }
+    .nav-btn:hover { background: var(--surface-soft); color: var(--text); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
+    .main-container { max-width: 1040px; width: 100%; margin: 0 auto; padding: 20px 16px 40px; flex: 1; }
+    .panel-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .panel-title { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+    .panel-desc { font-size: 14px; color: var(--text-muted); margin: 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+    .card p { margin: 0 0 10px; font-size: 15px; }
+    .card p:last-child { margin-bottom: 0; }
+    .segmented {
+      display: inline-flex; background: var(--surface-soft);
+      padding: 4px; border-radius: 12px; gap: 4px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      padding: 7px 14px; border-radius: 8px; cursor: pointer;
+      transition: all 0.15s; min-height: 36px;
+    }
+    .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+    .example {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      padding: 10px 12px; background: var(--surface-soft);
+      border-radius: var(--radius-sm); margin-bottom: 8px;
+    }
+    .example:last-child { margin-bottom: 0; }
+    .example-label { font-weight: 600; min-width: 110px; }
+    .pitch-display { font-family: var(--font-jp); font-size: 22px; color: var(--primary); }
+    details {
+      background: var(--surface-soft);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+    details:last-child { margin-bottom: 0; }
+    summary { cursor: pointer; font-weight: 600; }
+    details[open] summary { margin-bottom: 6px; }
+    .note { font-size: 13px; color: var(--text-muted); }
+    .note a { color: var(--accent); }
+    .scenario-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; margin-bottom:16px; }
+    .scenario-card { text-align:left; cursor:pointer; font-family:inherit; }
+    .scenario-card:hover { border-color:var(--primary); }
+    .scenario-title { font-family:var(--font-jp); font-size:17px; font-weight:700; margin:0 0 4px; }
+    .bubble-row { display:flex; margin-bottom:10px; }
+    .bubble-row.me { justify-content:flex-end; }
+    .bubble { max-width:82%; padding:10px 14px; border-radius:16px; font-size:15px; }
+    .bubble.npc { background:var(--surface-soft); border-bottom-left-radius:4px; }
+    .bubble.me { background:var(--primary-soft); border-bottom-right-radius:4px; }
+    .bubble .jp { font-family:var(--font-jp); font-size:17px; font-weight:600; }
+    .bubble .zh { font-size:13px; color:var(--text-muted); margin-top:2px; }
+    .bubble .who { font-size:11px; font-weight:700; color:var(--primary); margin-bottom:2px; }
+    .choice-btn { display:block; width:100%; text-align:left; margin-bottom:8px; padding:12px 14px;
+      border:1.5px solid var(--border); border-radius:12px; background:var(--surface);
+      font-family:inherit; cursor:pointer; font-size:15px; }
+    .choice-btn:hover { border-color:var(--primary); background:var(--primary-soft); }
+    .choice-btn .jp { font-family:var(--font-jp); font-weight:600; }
+    .choice-btn .zh { font-size:13px; color:var(--text-muted); }
+    .feedback { padding:12px 14px; border-radius:12px; margin-bottom:12px; font-size:15px; display:none; }
+    .feedback.good { background:var(--success-soft); display:block; }
+    .feedback.ok { background:var(--warning-soft); display:block; }
+    .feedback.poor { background:var(--primary-soft); display:block; }
+    @media (max-width: 640px) {
+      .panel-title { font-size: 18px; }
+      .example-label { min-width: 90px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html">
+        <div class="brand-badge">あ</div>
+        <div>
+          <p class="brand-title">にほんご ゼロから</p>
+          <p class="brand-sub">N5–N1 完整日文・任何裝置離線學習</p>
+        </div>
+      </a>
+      <span class="offline-pill" title="離線就緒"><span class="offline-dot"></span>離線就緒</span>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="主導航">
+    <div class="nav-inner">
+      <a class="nav-btn" href="index.html">五十音圖</a>
+      <a class="nav-btn" href="index.html">N5–N1 詞彙</a>
+      <a class="nav-btn" href="index.html">N5–N1 文法</a>
+      <a class="nav-btn" href="index.html">動詞變化</a>
+      <a class="nav-btn" href="index.html">漢字</a>
+      <a class="nav-btn" href="index.html">教材冊</a>
+      <a class="nav-btn" href="index.html">閃卡練習</a>
+      <a class="nav-btn" href="index.html">小測驗</a>
+      <a class="nav-btn" href="pitch-accent.html">高低重音</a>
+      <a class="nav-btn active" href="dialogue.html" aria-current="page">情境對話</a>
+      <a class="nav-btn" href="index.html">進度與離線設定</a>
+    </div>
+  </nav>
+
+  <main class="main-container">
+    <div class="panel-header">
+      <div>
+        <h1 class="panel-title">情境分支對話</h1>
+        <p class="panel-desc">揀情境，跟 Asa 對話，你嘅回應由 Kisumi 讀出。每步揀最自然嘅講法，即時有回饋同評分。</p>
+      </div>
+    </div>
+    <div class="scenario-grid" id="scenarioGrid"></div>
+    <section class="card" id="dialogueCard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h2 id="dlgTitle" style="margin:0;"></h2>
+        <span id="dlgScore" style="font-weight:700; color:var(--primary);"></span>
+      </div>
+      <div id="dlgLog"></div>
+      <div class="feedback" id="dlgFeedback"></div>
+      <div id="dlgChoices"></div>
+      <button type="button" class="seg-btn" id="dlgNextBtn" style="display:none; background:var(--primary); color:#fff; padding:9px 18px; border-radius:var(--radius-sm); font-size:14px;">繼續 →</button>
+      <button type="button" class="seg-btn" id="dlgRestartBtn" style="display:none; background:var(--surface-soft); padding:9px 18px; border-radius:var(--radius-sm); font-size:14px;">再玩一次</button>
+    </section>
+    <p class="note">對方（Asa）同你（Kisumi）嘅對白全部預先配音，離線可播。揀錯唔會卡關，回饋會講明點解。</p>
+  </main>
+  <script>
+    const SCENARIOS = [{"id":"cafe","title":"カフェで注文","level":"N5","desc":"喺咖啡店點餐","npc":"店員","stages":[{"npc":{"jp":"いらっしゃいませ。ご注文はお決まりですか。","zh":"歡迎光臨。決定好點咩未？","key":"cafe-s0-npc"},"choices":[{"jp":"ホットコーヒーを一つください。","zh":"唔該一杯熱咖啡。","score":2,"fb":"標準禮貌講法，〜をください 最穩陣。","key":"cafe-s0-c0"},{"jp":"コーヒー。","zh":"咖啡。","score":1,"fb":"對方明，但太簡略，唔夠禮貌。","key":"cafe-s0-c1"},{"jp":"コーヒーを飲みたいです。","zh":"我想飲咖啡。","score":1,"fb":"文法啱，但點餐用〜ください 更自然。","key":"cafe-s0-c2"}]},{"npc":{"jp":"かしこまりました。サイズはいかがなさいますか。","zh":"好嘅。要咩尺寸？","key":"cafe-s1-npc"},"choices":[{"jp":"Mサイズでお願いします。","zh":"唔該中杯。","score":2,"fb":"〜でお願いします 係點餐萬用句。","key":"cafe-s1-c0"},{"jp":"大きいです。","zh":"大嘅。","score":0,"fb":"只係形容，唔係落單；要講サイズ。","key":"cafe-s1-c1"},{"jp":"普通でいいです。","zh":"普通就得。","score":1,"fb":"可以，但講明 M 更清楚。","key":"cafe-s1-c2"}]},{"npc":{"jp":"店内でお召し上がりですか。","zh":"堂食定外賣？","key":"cafe-s2-npc"},"choices":[{"jp":"店内でお願いします。","zh":"堂食唔該。","score":2,"fb":"清楚直接。","key":"cafe-s2-c0"},{"jp":"ここで飲みます。","zh":"喺度飲。","score":1,"fb":"明，但店内で更地道。","key":"cafe-s2-c1"},{"jp":"はい、そうです。","zh":"係呀。","score":1,"fb":"答到，但唔夠明確。","key":"cafe-s2-c2"}]},{"npc":{"jp":"合計420円です。","zh":"一共420円。","key":"cafe-s3-npc"},"choices":[{"jp":"カードで払えますか。","zh":"可以碌卡嗎？","score":2,"fb":"〜で払えますか 問付款方式好自然。","key":"cafe-s3-c0"},{"jp":"お金です。","zh":"錢。","score":0,"fb":"太簡略，要講支払い方法。","key":"cafe-s3-c1"},{"jp":"現金でお願いします。","zh":"現金唔該。","score":2,"fb":"清楚。","key":"cafe-s3-c2"}]}]},{"id":"station","title":"駅で道を聞く","level":"N5","desc":"喺車站問路","npc":"駅員","stages":[{"npc":{"jp":"どうしましたか。","zh":"咩事呀？","key":"station-s0-npc"},"choices":[{"jp":"すみません、浅草へ行きたいんですが。","zh":"唔好意思，我想去淺草。","score":2,"fb":"〜たいんですが 禮貌開場白。","key":"station-s0-c0"},{"jp":"浅草はどこですか。","zh":"淺草喺邊？","score":1,"fb":"直接問都得，加すみません更禮貌。","key":"station-s0-c1"},{"jp":"浅草に行く。","zh":"去淺草。","score":0,"fb":"普通形對職員太隨便。","key":"station-s0-c2"}]},{"npc":{"jp":"銀座線に乗ってください。乗り換えはありません。","zh":"搭銀座線，唔使轉車。","key":"station-s1-npc"},"choices":[{"jp":"何分ぐらいかかりますか。","zh":"要幾耐？","score":2,"fb":"問時間用何分ぐらいかかりますか。","key":"station-s1-c0"},{"jp":"遠いですか。","zh":"遠唔遠？","score":1,"fb":"可以，但唔夠具體。","key":"station-s1-c1"},{"jp":"電車は速いですか。","zh":"電車快唔快？","score":0,"fb":"答非所問。","key":"station-s1-c2"}]},{"npc":{"jp":"15分ぐらいです。","zh":"大約15分鐘。","key":"station-s2-npc"},"choices":[{"jp":"切符はどこで買えますか。","zh":"車票喺邊買？","score":2,"fb":"〜で買えますか 好自然。","key":"station-s2-c0"},{"jp":"切符をください。","zh":"畀車票我。","score":1,"fb":"要去售票機，唔係向職員買。","key":"station-s2-c1"},{"jp":"お金はいくらですか。","zh":"幾錢？","score":1,"fb":"明，但問法唔夠準。","key":"station-s2-c2"}]},{"npc":{"jp":"あちらの券売機です。","zh":"嗰邊售票機。","key":"station-s3-npc"},"choices":[{"jp":"ありがとうございました。","zh":"多謝。","score":2,"fb":"過去式多謝，啱場合。","key":"station-s3-c0"},{"jp":"じゃあね。","zh":"拜拜。","score":0,"fb":"對職員太隨便。","key":"station-s3-c1"},{"jp":"分かりました。","zh":"明白。","score":1,"fb":"可以，加多謝更好。","key":"station-s3-c2"}]}]},{"id":"hotel","title":"ホテルでチェックイン","level":"N4","desc":"酒店登記入住","npc":"フロント","stages":[{"npc":{"jp":"いらっしゃいませ。ご予約はございますか。","zh":"歡迎光臨。有預約嗎？","key":"hotel-s0-npc"},"choices":[{"jp":"はい、予約しています。田中です。","zh":"有，我姓田中。","score":2,"fb":"報名加予約しています 最完整。","key":"hotel-s0-c0"},{"jp":"はい、あります。","zh":"有。","score":1,"fb":"對方仲要問你名。","key":"hotel-s0-c1"},{"jp":"部屋がほしいです。","zh":"我想要房。","score":0,"fb":"冇答有冇預約。","key":"hotel-s0-c2"}]},{"npc":{"jp":"パスポートをお願いできますか。","zh":"可以睇護照嗎？","key":"hotel-s1-npc"},"choices":[{"jp":"はい、どうぞ。","zh":"好，畀你。","score":2,"fb":"遞嘢用どうぞ。","key":"hotel-s1-c0"},{"jp":"パスポートです。","zh":"護照。","score":1,"fb":"明，但唔夠禮貌。","key":"hotel-s1-c1"},{"jp":"持っていません。","zh":"我冇帶。","score":0,"fb":"入住通常要護照，唔好咁答。","key":"hotel-s1-c2"}]},{"npc":{"jp":"朝食は7時から9時までです。","zh":"早餐7點至9點。","key":"hotel-s2-npc"},"choices":[{"jp":"朝食はどこで食べられますか。","zh":"早餐喺邊食？","score":2,"fb":"問地點好自然。","key":"hotel-s2-c0"},{"jp":"朝ご飯が好きです。","zh":"我鍾意早餐。","score":0,"fb":"答非所問。","key":"hotel-s2-c1"},{"jp":"分かりました。ありがとうございます。","zh":"明白，多謝。","score":2,"fb":"禮貌收尾。","key":"hotel-s2-c2"}]},{"npc":{"jp":"お部屋は5階です。エレベーターはあちらです。","zh":"房喺5樓，電梯喺嗰邊。","key":"hotel-s3-npc"},"choices":[{"jp":"Wi-Fiのパスワードを教えてください。","zh":"請話我知Wi-Fi密碼。","score":2,"fb":"〜を教えてください 萬用。","key":"hotel-s3-c0"},{"jp":"部屋は大きいですか。","zh":"房大唔大？","score":1,"fb":"可以問，但唔係最需要。","key":"hotel-s3-c1"},{"jp":"眠いです。","zh":"好眼瞓。","score":0,"fb":"唔關事。","key":"hotel-s3-c2"}]}]},{"id":"clinic","title":"病院で症状を伝える","level":"N4","desc":"去醫院講症狀","npc":"医師","stages":[{"npc":{"jp":"今日はどうしましたか。","zh":"今日咩事？","key":"clinic-s0-npc"},"choices":[{"jp":"昨日から熱があります。","zh":"尋日開始發燒。","score":2,"fb":"〜から講明幾時開始，好重要。","key":"clinic-s0-c0"},{"jp":"病気です。","zh":"我病咗。","score":1,"fb":"太籠統，醫生要知症狀。","key":"clinic-s0-c1"},{"jp":"頭が痛いです。","zh":"頭痛。","score":2,"fb":"症狀清楚。","key":"clinic-s0-c2"}]},{"npc":{"jp":"喉は痛いですか。","zh":"喉嚨痛唔痛？","key":"clinic-s1-npc"},"choices":[{"jp":"少し痛いです。咳も出ます。","zh":"有少少痛，仲有咳。","score":2,"fb":"補充症狀好有用。","key":"clinic-s1-c0"},{"jp":"はい。","zh":"係。","score":1,"fb":"答到但資訊少。","key":"clinic-s1-c1"},{"jp":"喉は大丈夫です。","zh":"喉嚨冇事。","score":2,"fb":"清楚否定都係資訊。","key":"clinic-s1-c2"}]},{"npc":{"jp":"薬を出しますね。1日3回、食後に飲んでください。","zh":"開藥畀你，一日三次，飯後食。","key":"clinic-s2-npc"},"choices":[{"jp":"副作用はありますか。","zh":"有副作用嗎？","score":2,"fb":"問得好，重要。","key":"clinic-s2-c0"},{"jp":"薬は苦いですか。","zh":"藥苦唔苦？","score":1,"fb":"可以問，但唔係重點。","key":"clinic-s2-c1"},{"jp":"飲みたくないです。","zh":"唔想食。","score":0,"fb":"唔配合治療。","key":"clinic-s2-c2"}]},{"npc":{"jp":"お大事にしてください。","zh":"保重。","key":"clinic-s3-npc"},"choices":[{"jp":"ありがとうございました。","zh":"多謝。","score":2,"fb":"禮貌道謝。","key":"clinic-s3-c0"},{"jp":"また来ます。","zh":"我會再嚟。","score":1,"fb":"唔係好啱場合。","key":"clinic-s3-c1"},{"jp":"元気です。","zh":"我好精神。","score":0,"fb":"同病情矛盾。","key":"clinic-s3-c2"}]}]},{"id":"shop","title":"服屋で買い物","level":"N4","desc":"買衫試身","npc":"店員","stages":[{"npc":{"jp":"何かお探しですか。","zh":"搵緊咩？","key":"shop-s0-npc"},"choices":[{"jp":"セーターを探しています。","zh":"我搵緊冷衫。","score":2,"fb":"〜を探しています 標準。","key":"shop-s0-c0"},{"jp":"服を見ます。","zh":"睇衫。","score":1,"fb":"明，但唔夠具體。","key":"shop-s0-c1"},{"jp":"買いたいです。","zh":"想買嘢。","score":0,"fb":"太籠統。","key":"shop-s0-c2"}]},{"npc":{"jp":"こちらはいかがですか。","zh":"呢件點？","key":"shop-s1-npc"},"choices":[{"jp":"試着できますか。","zh":"可以試身嗎？","score":2,"fb":"試着できますか 必學句。","key":"shop-s1-c0"},{"jp":"色が好きじゃないです。","zh":"唔鍾意隻色。","score":1,"fb":"直接咗少少，可以婉轉啲。","key":"shop-s1-c1"},{"jp":"いくらですか。","zh":"幾錢？","score":2,"fb":"問價自然。","key":"shop-s1-c2"}]},{"npc":{"jp":"試着室はあちらです。","zh":"試身室喺嗰邊。","key":"shop-s2-npc"},"choices":[{"jp":"ありがとうございます。","zh":"多謝。","score":2,"fb":"禮貌。","key":"shop-s2-c0"},{"jp":"サイズが小さいです。","zh":"尺碼細咗。","score":1,"fb":"未試就講太早。","key":"shop-s2-c1"},{"jp":"大きいサイズはありますか。","zh":"有大碼嗎？","score":2,"fb":"實用問法。","key":"shop-s2-c2"}]},{"npc":{"jp":"お似合いですよ。","zh":"好襯你喎。","key":"shop-s3-npc"},"choices":[{"jp":"じゃあ、これをください。","zh":"咁要呢件。","score":2,"fb":"じゃあ承接得自然。","key":"shop-s3-c0"},{"jp":"本当ですか。嬉しいです。","zh":"真嘅？好開心。","score":2,"fb":"反應自然。","key":"shop-s3-c1"},{"jp":"高いです。","zh":"好貴。","score":1,"fb":"直接，但可以講予算。","key":"shop-s3-c2"}]}]},{"id":"phone","title":"電話でレストラン予約","level":"N3","desc":"打電話訂餐廳","npc":"店員","stages":[{"npc":{"jp":"はい、レストランさくらです。","zh":"你好，櫻花餐廳。","key":"phone-s0-npc"},"choices":[{"jp":"予約をお願いしたいんですが。","zh":"我想訂位。","score":2,"fb":"〜たいんですが 電話開場好禮貌。","key":"phone-s0-c0"},{"jp":"予約します。","zh":"我要訂位。","score":1,"fb":"太直接。","key":"phone-s0-c1"},{"jp":"席がありますか。","zh":"有位嗎？","score":1,"fb":"未講日期人數。","key":"phone-s0-c2"}]},{"npc":{"jp":"ありがとうございます。何名様ですか。","zh":"多謝，幾位？","key":"phone-s1-npc"},"choices":[{"jp":"4名で、今週の土曜日の夜7時にお願いします。","zh":"4位，今個星期六晚7點。","score":2,"fb":"人數日期時間一次講晒。","key":"phone-s1-c0"},{"jp":"4人です。","zh":"4個人。","score":1,"fb":"仲欠日期時間。","key":"phone-s1-c1"},{"jp":"家族と行きます。","zh":"同屋企人去。","score":0,"fb":"冇答人數。","key":"phone-s1-c2"}]},{"npc":{"jp":"窓側の席とカウンター席、どちらがよろしいですか。","zh":"窗邊定吧枱好？","key":"phone-s2-npc"},"choices":[{"jp":"窓側でお願いします。","zh":"窗邊唔該。","score":2,"fb":"清楚選擇。","key":"phone-s2-c0"},{"jp":"どちらでもいいです。","zh":"邊樣都得。","score":2,"fb":"都可以咁答。","key":"phone-s2-c1"},{"jp":"席は大きいですか。","zh":"位大唔大？","score":0,"fb":"答非所問。","key":"phone-s2-c2"}]},{"npc":{"jp":"お名前とお電話番号をお願いいたします。","zh":"請留名同電話。","key":"phone-s3-npc"},"choices":[{"jp":"田中です。090-1234-5678です。","zh":"田中，電話係…","score":2,"fb":"完整清楚。","key":"phone-s3-c0"},{"jp":"田中です。","zh":"田中。","score":1,"fb":"欠電話。","key":"phone-s3-c1"},{"jp":"名前は秘密です。","zh":"名係秘密。","score":0,"fb":"訂位要留名。","key":"phone-s3-c2"}]}]}];
+    let packPromise = null, audioEl = null;
+    let current = null, stageIdx = 0, score = 0, maxScore = 0;
+    async function playClip(key) {
+      try {
+        if (!packPromise) packPromise = fetch("audio/dialogue.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        const pack = await packPromise;
+        const b64 = pack["dlg-" + key];
+        if (!b64) return;
+        if (audioEl) { audioEl.pause(); audioEl.currentTime = 0; }
+        audioEl = new Audio("data:audio/mpeg;base64," + b64);
+        await audioEl.play();
+      } catch (e) { packPromise = null; }
+    }
+    function bubble(who, jp, zh, me) {
+      const row = document.createElement("div");
+      row.className = "bubble-row" + (me ? " me" : "");
+      const b = document.createElement("div");
+      b.className = "bubble " + (me ? "me" : "npc");
+      b.innerHTML = `<div class="who">${who}</div><div class="jp"></div><div class="zh"></div>`;
+      b.querySelector(".jp").textContent = jp;
+      b.querySelector(".zh").textContent = zh;
+      row.append(b);
+      document.getElementById("dlgLog").append(row);
+      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function renderScenarios() {
+      const grid = document.getElementById("scenarioGrid");
+      grid.replaceChildren();
+      for (const sc of SCENARIOS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "card scenario-card";
+        b.style.marginBottom = "0";
+        b.innerHTML = `<p class="scenario-title"></p><p class="panel-desc"></p><p class="panel-desc" style="margin-top:6px;"><span class="jlpt-badge"></span></p>`;
+        b.querySelector(".scenario-title").textContent = sc.title;
+        b.querySelectorAll(".panel-desc")[0].textContent = sc.desc;
+        const badge = b.querySelector(".jlpt-badge");
+        badge.textContent = sc.level;
+        badge.style.cssText = "background:var(--primary-soft); color:var(--primary); font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;";
+        b.addEventListener("click", () => startScenario(sc));
+        grid.append(b);
+      }
+    }
+    function startScenario(sc) {
+      current = sc; stageIdx = 0; score = 0;
+      maxScore = sc.stages.length * 2;
+      document.getElementById("dialogueCard").style.display = "block";
+      document.getElementById("dlgTitle").textContent = sc.title;
+      document.getElementById("dlgLog").replaceChildren();
+      document.getElementById("dlgRestartBtn").style.display = "none";
+      updateScore();
+      showStage();
+      document.getElementById("dialogueCard").scrollIntoView({ behavior: "smooth" });
+    }
+    function updateScore() {
+      document.getElementById("dlgScore").textContent = `得分 ${score}／${maxScore}`;
+    }
+    function showStage() {
+      const fb = document.getElementById("dlgFeedback");
+      fb.className = "feedback"; fb.textContent = "";
+      document.getElementById("dlgNextBtn").style.display = "none";
+      if (stageIdx >= current.stages.length) {
+        const pct = Math.round(score / maxScore * 100);
+        fb.className = "feedback " + (pct >= 80 ? "good" : pct >= 50 ? "ok" : "poor");
+        fb.textContent = `完成！得分 ${score}／${maxScore}（${pct}%）` +
+          (pct >= 80 ? " 講得好自然！" : pct >= 50 ? " 唔錯，留意回饋再試一次。" : " 再玩一次，揀禮貌啲嘅講法。");
+        document.getElementById("dlgChoices").replaceChildren();
+        document.getElementById("dlgRestartBtn").style.display = "inline-block";
+        return;
+      }
+      const st = current.stages[stageIdx];
+      bubble(current.npc + "（Asa）", st.npc.jp, st.npc.zh, false);
+      playClip(st.npc.key);
+      const box = document.getElementById("dlgChoices");
+      box.replaceChildren();
+      for (const ch of st.choices) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "choice-btn";
+        b.innerHTML = `<span class="jp"></span><br><span class="zh"></span>`;
+        b.querySelector(".jp").textContent = ch.jp;
+        b.querySelector(".zh").textContent = ch.zh;
+        b.addEventListener("click", () => choose(ch));
+        box.append(b);
+      }
+    }
+    function choose(ch) {
+      score += ch.score;
+      updateScore();
+      bubble("你（Kisumi）", ch.jp, ch.zh, true);
+      playClip(ch.key);
+      document.getElementById("dlgChoices").replaceChildren();
+      const fb = document.getElementById("dlgFeedback");
+      fb.className = "feedback " + (ch.score === 2 ? "good" : ch.score === 1 ? "ok" : "poor");
+      fb.textContent = (ch.score === 2 ? "✓ " : ch.score === 1 ? "△ " : "✗ ") + ch.fb;
+      const next = document.getElementById("dlgNextBtn");
+      next.textContent = stageIdx + 1 >= current.stages.length ? "睇結果 →" : "繼續 →";
+      next.style.display = "inline-block";
+    }
+    document.getElementById("dlgNextBtn").addEventListener("click", () => { stageIdx++; showStage(); });
+    document.getElementById("dlgRestartBtn").addEventListener("click", () => startScenario(current));
+    renderScenarios();
+  </script>
+</body>
+</html>

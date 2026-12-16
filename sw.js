@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.4.0";
+const APP_VERSION = "v3.5.0";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -10,7 +10,8 @@ const CORE_ASSETS = [
   "./icon.svg",
   "./js/app.js",
   "./js/pitch-accent.js",
-  "./pitch-accent.html"
+  "./pitch-accent.html",
+  "./dialogue.html"
 ];
 
 const DATA_ASSETS = [
