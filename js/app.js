@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.5.1";
+  const APP_VER = "v3.6.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -1173,6 +1173,33 @@
     ["temiru", "てみる形（試下做…）"],
     ["teshimau", "てしまう形（做完／遺憾）"]
   ];
+  // 每變化形框架例句：用該形實際字串造句，附廣東話用法說明。
+  const VERB_EXAMPLE_TEMPLATES = {
+    dictionary: ["明日、{f}つもりです。", "辭書形＋つもり：打算做…"],
+    masu: ["毎日{f}。", "ます形：禮貌現在／習慣"],
+    mashita: ["昨日{f}。", "ました形：禮貌過去"],
+    masen: ["今日は{f}。", "ません形：禮貌否定"],
+    masendeshita: ["昨日は{f}。", "ませんでした：禮貌過去否定"],
+    nai: ["今日は{f}。", "ない形：普通否定"],
+    nakatta: ["昨日は{f}。", "なかった形：普通過去否定"],
+    te: ["{f}ください。", "て形＋ください：請…"],
+    ta: ["もう{f}。", "た形：普通過去／已經做咗"],
+    potential: ["私は{f}。", "可能形：能夠…"],
+    passive: ["私は{f}。", "受身形：被…"],
+    causative: ["先生は学生に{f}。", "使役形：讓／叫人做…"],
+    causativePassive: ["私は{f}。", "使役受身形：被迫…"],
+    volitional: ["一緒に{f}。", "意向形：…吧／一齊做"],
+    imperative: ["「{f}！」", "命令形：強烈命令，日常少用"],
+    conditionalBa: ["{f}、連絡してください。", "ば形：如果…就…"],
+    conditionalTara: ["{f}、連絡してください。", "たら形：如果／做完之後…"],
+    tai: ["私は{f}です。", "たい形：想做…"],
+    teiru: ["今、{f}。", "ている形：進行中／狀態"],
+    teoku: ["前に{f}。", "ておく形：預先做…"],
+    temiru: ["一度{f}。", "てみる形：試下做…"],
+    teshimau: ["もう{f}。", "てしまう形：做完／遺憾"]
+  };
+  let verbExamplesData = null;
+
   const VERB_GROUP_MAP = {
     godan: "五段動詞 (I類)",
     ichidan: "一段動詞 (II類)",
@@ -1217,6 +1244,10 @@
 
     try {
       if (!verbsData) verbsData = await fetchJSON("./data/verbs.json");
+      if (!verbExamplesData) {
+        try { verbExamplesData = await fetchJSON("./data/verb-examples.json"); }
+        catch (e) { verbExamplesData = {}; }
+      }
     } catch (e) {
       listEl.innerHTML = '<div class="card" style="color:var(--text-muted);">未能載入動詞變化資料。</div>';
       detailEl.innerHTML = "";
@@ -1276,11 +1307,14 @@
       .map(([k, label]) => {
         const val = v.forms[k];
         const rd = v.rd && v.rd[k] && v.rd[k] !== val ? v.rd[k] : "";
+        const tpl = VERB_EXAMPLE_TEMPLATES[k];
+        const exJp = tpl ? tpl[0].replace("{f}", val) : "";
         return `
-          <button type="button" class="verb-form" data-speak="${esc(val)}" title="點擊朗讀 ${esc(val)}">
+          <button type="button" class="verb-form" data-speak="${esc(exJp || val)}" title="點擊朗讀例句">
             <span>${esc(label)} 🔊</span>
             <b>${esc(val)}</b>
             ${rd ? `<em>${esc(rd)}</em>` : ""}
+            ${exJp ? `<span class="verb-ex">${esc(exJp)}</span><em>${esc(tpl[1])}</em>` : ""}
           </button>`;
       })
       .join("");
@@ -1316,6 +1350,14 @@
           </div>
         </div>
         <div class="verb-forms">${formsHtml}</div>
+        ${(() => {
+          const exs = (verbExamplesData && verbExamplesData[v.id]) || [];
+          if (!exs.length) return "";
+          return `<div class="verb-examples"><h3>例句</h3><div class="ex-block">${exs.map((ex) =>
+            `<div class="ex-jp">${renderRuby(ex[0])}<button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex[0]))}" title="朗讀例句">🔊</button></div>` +
+            (ex[1] ? `<div class="ex-zh">${esc(ex[1])}</div>` : "")
+          ).join("")}</div></div>`;
+        })()}
       </div>
     `;
   }

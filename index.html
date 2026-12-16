@@ -1201,11 +1201,14 @@
     .verb-item { text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 8px 12px; cursor: pointer; font-family: inherit; font-size: 14px; }
     .verb-item.active { border-color: var(--primary); background: var(--primary-soft); }
     .verb-item small { color: var(--text-muted); margin-left: 6px; }
-    .verb-forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+    .verb-forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 10px; }
     .verb-form { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; background: var(--surface); font-family: inherit; text-align: left; }
     .verb-form span { display: block; font-size: 11px; color: var(--text-muted); }
     .verb-form b { font-family: var(--font-jp); font-size: 16px; }
     .verb-form em { display: block; font-size: 11px; color: var(--text-muted); font-style: normal; }
+    .verb-form .verb-ex { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); font-family: var(--font-jp); font-size: 13px; color: var(--text); }
+    .verb-examples { margin-top: 14px; }
+    .verb-examples h3 { font-size: 15px; margin: 0 0 8px; }
     /* 動詞列表下拉選單：預設收起，撳標題列開合；面板內部捲動，唔會推走變化表。 */
     .verb-layout { display: flex; flex-direction: column; gap: 12px; }
     .verb-layout .verb-detail { order: 0; }
@@ -2039,7 +2042,7 @@
       <div class="panel-header">
         <div>
           <h2 class="panel-title">動詞變化表</h2>
-          <p class="panel-desc">1,333 個常用動詞，附 20 多種變化形（ます形、て形、可能形、使役形…），點擊可朗讀。</p>
+          <p class="panel-desc">1,333 個常用動詞，附 22 種變化形同每形例句，點擊可朗讀；下方另有詞彙真例句。</p>
         </div>
       </div>
       <div class="search-row"><input class="input-box" id="verbSearch" type="search" placeholder="搜尋動詞（漢字或假名）..." /></div>

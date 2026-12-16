@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.5.1";
+const APP_VERSION = "v3.6.0";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -21,6 +21,7 @@ const DATA_ASSETS = [
   "./data/kanjivg.json",
   "./data/kanjivg-LICENSE.txt",
   "./data/verbs.json",
+  "./data/verb-examples.json",
   "./data/kana-words.json",
   "./data/pitch.json",
   "./data/license-pitch-accent.txt",
