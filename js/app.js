@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.2.4";
+  const APP_VER = "v3.2.5";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -44,6 +44,12 @@
         };
         if (v.meta && typeof v.meta === "object") entry.meta = v.meta;
         base.srs[k] = entry;
+      }
+    }
+    base.mockSettled = {};
+    if (p.mockSettled && typeof p.mockSettled === "object" && !Array.isArray(p.mockSettled)) {
+      for (const [k, v] of Object.entries(p.mockSettled)) {
+        if (typeof v === "string") base.mockSettled[k] = v;
       }
     }
     return base;
@@ -3747,6 +3753,575 @@
     buildClozeDrillQuestions
   };
 
+  // ---- INDEPENDENT JLPT MOCK EXAM CONTROLLER ----
+  const MOCK_STORAGE_KEY = "nihongo:mock:n1:01:v1";
+  const MOCK_PAPER_URL = "./data/jlpt-mock/n1-01.json";
+  let mockPaper = null;
+  let mockDraft = null;
+  let mockTimerId = null;
+  let mockWarn5Done = false;
+  let mockWarn1Done = false;
+  let mockShowConfirm = false;
+  let mockDrawerOpen = false;
+  let mockShowPassageOnMobile = false;
+  let mockStorageWarned = false;
+
+  function mockNewAttemptId() {
+    return "att-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function mockReadDraft() {
+    try {
+      const raw = localStorage.getItem(MOCK_STORAGE_KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      return d && typeof d === "object" ? d : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function mockWriteDraft(draft) {
+    try {
+      localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(draft));
+      return true;
+    } catch (e) {
+      if (!mockStorageWarned) {
+        mockStorageWarned = true;
+        showToast("瀏覽器儲存空間受限，作答暫留於目前畫面（重整後無法續考）。");
+      }
+      return false;
+    }
+  }
+
+  function mockFormatMMSS(msRemaining) {
+    const secs = Math.ceil(Math.max(0, msRemaining) / 1000);
+    const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+    const ss = String(secs % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  function mockStopTimer() {
+    if (mockTimerId) {
+      clearInterval(mockTimerId);
+      mockTimerId = null;
+    }
+  }
+
+  function mockSettleAndSubmit(reason) {
+    if (!mockPaper || !mockDraft) return;
+    mockStopTimer();
+    mockShowConfirm = false;
+    const lockedAnswers = Object.assign({}, mockDraft.answers || {});
+    state.mockSettled = state.mockSettled || {};
+    if (state.mockSettled[mockPaper.id] !== mockDraft.attemptId) {
+      const byId = new Map((mockPaper.passages || []).map((p) => [p.id, p]));
+      for (const q of mockPaper.questions || []) {
+        const idx = lockedAnswers[q.id];
+        const ok = Number.isInteger(idx) && idx >= 0 && idx < 4 && q.options[idx] === q.answer;
+        recordAnswerStat(q.typeLabel, ok);
+        if (ok) continue;
+        const p = byId.get(q.passageId);
+        const prompt = [q.instruction, ...(p ? [p.title, ...p.paragraphs] : []), q.prompt]
+          .map((s) => stripRuby(s))
+          .join("\n");
+        const w = {
+          id: q.id,
+          level: mockPaper.level,
+          typeLabel: q.typeLabel,
+          tags: q.tags,
+          prompt,
+          options: q.options.map((s) => stripRuby(s)),
+          answer: stripRuby(q.answer),
+          explain: q.explain,
+          speak: ""
+        };
+        state.wrong = (state.wrong || []).filter((x) => x.id !== w.id);
+        state.wrong.push(w);
+      }
+      state.wrong = (state.wrong || []).slice(-300);
+      state.mockSettled[mockPaper.id] = mockDraft.attemptId;
+      syncWrongToSrs();
+      saveState();
+      updateSrsBadges();
+      renderProgress();
+    }
+    mockDraft.status = "submitted";
+    mockDraft.submittedAt = Date.now();
+    mockWriteDraft(mockDraft);
+    if (reason === "timeout") showToast("作答時間已到，系統已自動交卷。");
+    renderMockExam();
+  }
+
+  function mockTick() {
+    if (!mockPaper || !mockDraft || mockDraft.status !== "in_progress") return;
+    const rem = mockDraft.deadlineAt - Date.now();
+    if (rem <= 0) {
+      mockSettleAndSubmit("timeout");
+      return;
+    }
+    if (!mockWarn5Done && rem <= 5 * 60 * 1000) {
+      mockWarn5Done = true;
+      showToast("模擬試卷餘下不足 5 分鐘！");
+    }
+    if (!mockWarn1Done && rem <= 60 * 1000) {
+      mockWarn1Done = true;
+      showToast("最後 1 分鐘！系統將於夠鐘時自動交卷。");
+    }
+    const tEl = document.getElementById("mockTimerText");
+    if (tEl) {
+      tEl.textContent = mockFormatMMSS(rem);
+      tEl.classList.toggle("warn", rem <= 5 * 60 * 1000);
+    }
+  }
+
+  function mockStartTimer() {
+    mockStopTimer();
+    mockTick();
+    mockTimerId = setInterval(mockTick, 1000);
+  }
+
+  function mockBeginAttempt() {
+    const now = Date.now();
+    mockWarn5Done = false;
+    mockWarn1Done = false;
+    mockShowConfirm = false;
+    mockDrawerOpen = false;
+    mockShowPassageOnMobile = false;
+    mockDraft = {
+      attemptId: mockNewAttemptId(),
+      revision: mockPaper.revision,
+      startedAt: now,
+      deadlineAt: now + (mockPaper.durationSeconds || 3600) * 1000,
+      currentNo: 1,
+      answers: {},
+      flags: [],
+      status: "in_progress"
+    };
+    mockWriteDraft(mockDraft);
+    mockStartTimer();
+    renderMockExam();
+  }
+
+  function closeMockExam() {
+    mockStopTimer();
+    const box = document.getElementById("mockExam");
+    const wrap = document.querySelector("#tab-quiz .quiz-wrap");
+    const entry = document.getElementById("mockExamEntryBar");
+    if (box) {
+      box.style.display = "none";
+      box.innerHTML = "";
+    }
+    if (wrap) wrap.style.display = "";
+    if (entry) entry.style.display = "flex";
+  }
+
+  async function openMockExam() {
+    const box = document.getElementById("mockExam");
+    const wrap = document.querySelector("#tab-quiz .quiz-wrap");
+    const entry = document.getElementById("mockExamEntryBar");
+    if (!box) return;
+    if (wrap) wrap.style.display = "none";
+    if (entry) entry.style.display = "none";
+    box.style.display = "block";
+    box.innerHTML = '<div class="card">載入 JLPT N1 模擬試卷中…</div>';
+
+    try {
+      if (!mockPaper) mockPaper = await fetchJSON(MOCK_PAPER_URL);
+    } catch (e) {
+      box.innerHTML = '<div class="card"><p>未能載入試卷，請檢查網路或離線快取。</p><button type="button" class="btn" id="mockBackBtn">返回小測驗</button></div>';
+      document.getElementById("mockBackBtn")?.addEventListener("click", closeMockExam);
+      return;
+    }
+
+    const saved = mockReadDraft();
+    if (saved && saved.revision === mockPaper.revision && saved.status === "in_progress") {
+      mockDraft = saved;
+      if (mockDraft.deadlineAt <= Date.now()) {
+        mockSettleAndSubmit("timeout");
+        return;
+      }
+      mockStartTimer();
+      renderMockExam();
+      return;
+    }
+    if (saved && saved.revision === mockPaper.revision && saved.status === "submitted") {
+      mockDraft = saved;
+      renderMockExam();
+      return;
+    }
+    mockDraft = null;
+    renderMockExam();
+  }
+
+  function renderMockExam() {
+    const box = document.getElementById("mockExam");
+    if (!box || !mockPaper) return;
+    box.textContent = "";
+
+    if (!mockDraft) {
+      const saved = mockReadDraft();
+      const mismatchNote = saved && saved.revision !== mockPaper.revision
+        ? '<p style="color:var(--primary); font-weight:700;">偵測到試卷已更新版本（v' + esc(mockPaper.revision) + '），舊作答紀錄不再適用，請重新開考。</p>'
+        : "";
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <h2 style="margin:0 0 8px;">${esc(mockPaper.title)}</h2>
+        ${mismatchNote}
+        <ul style="margin:0 0 14px; padding-left:20px; line-height:1.7;">
+          <li>限時：60 分鐘（45 題：文字語彙 20／文法 15／讀解 10，不設聽解）</li>
+          <li>計時開始後就算切換分頁或暫時離開仍會繼續倒數，夠鐘自動交卷</li>
+          <li>考試途中隱藏振假名、朗讀、拆句查詞及解析；交卷後統一顯示成績、解析與依據段落</li>
+        </ul>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="mockStartBtn">開始計時作答</button>
+          <button type="button" class="btn" id="mockExitBtn">返回小測驗</button>
+        </div>`;
+      box.append(card);
+      document.getElementById("mockStartBtn")?.addEventListener("click", mockBeginAttempt);
+      document.getElementById("mockExitBtn")?.addEventListener("click", closeMockExam);
+      return;
+    }
+
+    const qs = mockPaper.questions || [];
+    const passagesById = new Map((mockPaper.passages || []).map((p) => [p.id, p]));
+
+    if (mockDraft.status === "submitted") {
+      const ansMap = mockDraft.answers || {};
+      const secStats = {};
+      const weakTags = {};
+      let totalOk = 0, totalWrong = 0, totalBlank = 0;
+
+      for (const sec of mockPaper.sections || []) {
+        secStats[sec.name] = { ok: 0, wrong: 0, blank: 0, total: sec.count };
+      }
+      for (const q of qs) {
+        const idx = ansMap[q.id];
+        const has = Number.isInteger(idx) && idx >= 0 && idx < 4;
+        const ok = has && q.options[idx] === q.answer;
+        const st = secStats[q.section] || (secStats[q.section] = { ok: 0, wrong: 0, blank: 0, total: 0 });
+        if (ok) {
+          totalOk += 1;
+          st.ok += 1;
+        } else {
+          if (has) { totalWrong += 1; st.wrong += 1; }
+          else { totalBlank += 1; st.blank += 1; }
+          const tag = (q.tags && q.tags[1]) || q.section;
+          weakTags[tag] = (weakTags[tag] || 0) + 1;
+        }
+      }
+      const pct = Math.round((totalOk / qs.length) * 100);
+      const secHtml = Object.entries(secStats).map(([name, s]) =>
+        `<div style="padding:8px 12px; border:1px solid var(--border); border-radius:10px;">
+          <strong>${esc(name)}</strong>：${s.ok} / ${s.total} 題對（錯 ${s.wrong} · 未答 ${s.blank}）
+        </div>`
+      ).join("");
+      const weakEntries = Object.entries(weakTags).sort((a, b) => b[1] - a[1]);
+      const weakHtml = weakEntries.length
+        ? `<div style="margin-top:10px; font-size:13px;"><strong>弱項考點統計：</strong>${weakEntries.map(([t, c]) => `${esc(t)}（${c}題）`).join("、")}</div>`
+        : '<div style="margin-top:10px; font-size:13px; color:var(--success); font-weight:700;">全卷滿分！冇弱項考點。</div>';
+
+      const headerCard = document.createElement("div");
+      headerCard.className = "card";
+      headerCard.style.marginBottom = "14px";
+      headerCard.innerHTML = `
+        <h2 style="margin:0 0 6px;">模擬試卷成績：${totalOk} / ${qs.length}（${pct}%）</h2>
+        <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">正確 ${totalOk} · 錯答 ${totalWrong} · 未答 ${totalBlank}（錯題及未答已收錄至錯題本與 SRS）</p>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">${secHtml}</div>
+        ${weakHtml}
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+          <button type="button" class="btn btn-primary" id="mockRetakeBtn">重考本卷</button>
+          <button type="button" class="btn" id="mockBackQuizBtn">返回小測驗</button>
+        </div>`;
+      box.append(headerCard);
+
+      const reviewWrap = document.createElement("div");
+      for (const q of qs) {
+        const idx = ansMap[q.id];
+        const has = Number.isInteger(idx) && idx >= 0 && idx < 4;
+        const chosen = has ? q.options[idx] : "（未答）";
+        const ok = has && q.options[idx] === q.answer;
+        const p = q.passageId ? passagesById.get(q.passageId) : null;
+        const evSet = new Set(q.evidence || []);
+        const pHtml = p
+          ? `<details style="margin:8px 0;"><summary style="cursor:pointer; font-weight:600;">查看原文及依據段落（${esc(p.title)}）</summary><div class="mock-passage" style="margin-top:8px;">${p.paragraphs.map((para, pi) => `<p class="${evSet.has(pi + 1) ? "mock-evidence" : ""}">${renderRuby(para)}</p>`).join("")}</div></details>`
+          : "";
+        const item = document.createElement("div");
+        item.className = "card";
+        item.style.marginBottom = "10px";
+        item.innerHTML = `
+          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:13px;">
+            <strong>第 ${q.no} 題 · ${esc(q.section)}（${esc((q.tags && q.tags[1]) || q.format)}）</strong>
+            <span style="font-weight:700; color:${ok ? "var(--success)" : "var(--primary)"};">${ok ? "✓ 答啱" : has ? "✗ 答錯" : "✗ 未答"}</span>
+          </div>
+          <div class="mock-prompt">${renderRuby(q.prompt)}</div>
+          ${pHtml}
+          <div style="font-size:14px; margin:6px 0;">你的選擇：${has ? renderRuby(chosen) : "（未答）"} ｜ 正解：<strong style="color:var(--success);">${renderRuby(q.answer)}</strong></div>
+          <div style="font-size:13px; color:var(--text-muted);">${esc(q.explain)}</div>`;
+        reviewWrap.append(item);
+      }
+      box.append(reviewWrap);
+      document.getElementById("mockRetakeBtn")?.addEventListener("click", mockBeginAttempt);
+      document.getElementById("mockBackQuizBtn")?.addEventListener("click", closeMockExam);
+      return;
+    }
+
+    const curNo = Math.min(qs.length, Math.max(1, Number(mockDraft.currentNo) || 1));
+    const q = qs[curNo - 1];
+    const ansMap = mockDraft.answers || {};
+    const flagSet = new Set(mockDraft.flags || []);
+    const answeredCount = Object.keys(ansMap).filter((k) => Number.isInteger(ansMap[k])).length;
+
+    const topbar = document.createElement("div");
+    topbar.className = "mock-topbar";
+    const leftInfo = document.createElement("div");
+    leftInfo.style.cssText = "display:flex; align-items:center; gap:10px; flex-wrap:wrap;";
+    const timerSpan = document.createElement("span");
+    timerSpan.id = "mockTimerText";
+    timerSpan.className = "mock-timer";
+    const rem = mockDraft.deadlineAt - Date.now();
+    timerSpan.textContent = mockFormatMMSS(rem);
+    if (rem <= 5 * 60 * 1000) timerSpan.classList.add("warn");
+    const progSpan = document.createElement("span");
+    progSpan.style.fontSize = "13px";
+    progSpan.textContent = `第 ${curNo} / ${qs.length} 題 · 已答 ${answeredCount} / ${qs.length}`;
+    leftInfo.append(timerSpan, progSpan);
+
+    const rightBtns = document.createElement("div");
+    rightBtns.style.cssText = "display:flex; gap:6px; flex-wrap:wrap;";
+    const drawerBtn = document.createElement("button");
+    drawerBtn.type = "button";
+    drawerBtn.className = "btn";
+    drawerBtn.textContent = mockDrawerOpen ? "收起題號" : "題號導航";
+    drawerBtn.onclick = () => { mockDrawerOpen = !mockDrawerOpen; renderMockExam(); };
+    const submitOpenBtn = document.createElement("button");
+    submitOpenBtn.type = "button";
+    submitOpenBtn.className = "btn btn-primary";
+    submitOpenBtn.textContent = "交卷";
+    submitOpenBtn.onclick = () => { mockShowConfirm = true; renderMockExam(); };
+    const leaveBtn = document.createElement("button");
+    leaveBtn.type = "button";
+    leaveBtn.className = "btn";
+    leaveBtn.textContent = "暫離";
+    leaveBtn.onclick = closeMockExam;
+    rightBtns.append(drawerBtn, submitOpenBtn, leaveBtn);
+    topbar.append(leftInfo, rightBtns);
+    box.append(topbar);
+
+    const drawer = document.createElement("div");
+    drawer.className = `card mock-drawer${mockDrawerOpen ? " open" : ""}`;
+    let offset = 0;
+    for (const sec of mockPaper.sections || []) {
+      const secTitle = document.createElement("div");
+      secTitle.style.cssText = "font-size:13px; font-weight:700; margin-top:6px;";
+      secTitle.textContent = `${sec.name}（${sec.count} 題）`;
+      const grid = document.createElement("div");
+      grid.className = "mock-nav-grid";
+      for (let i = 0; i < sec.count; i++) {
+        const itemQ = qs[offset + i];
+        if (!itemQ) continue;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mock-nav-btn";
+        const isAns = Number.isInteger(ansMap[itemQ.id]);
+        const isFlag = flagSet.has(itemQ.id);
+        if (isAns) b.classList.add("answered");
+        if (isFlag) b.classList.add("flagged");
+        if (itemQ.no === curNo) b.classList.add("current");
+        b.textContent = (isFlag ? "★" : "") + itemQ.no;
+        b.onclick = () => {
+          mockDraft.currentNo = itemQ.no;
+          mockShowConfirm = false;
+          mockWriteDraft(mockDraft);
+          renderMockExam();
+        };
+        grid.append(b);
+      }
+      offset += sec.count;
+      drawer.append(secTitle, grid);
+    }
+    box.append(drawer);
+
+    if (mockShowConfirm) {
+      const unans = qs.filter((x) => !Number.isInteger(ansMap[x.id]));
+      const flagged = qs.filter((x) => flagSet.has(x.id));
+      const conf = document.createElement("div");
+      conf.className = "card";
+      conf.style.cssText = "margin-bottom:12px; border:2px solid var(--primary);";
+      const h = document.createElement("h3");
+      h.style.margin = "0 0 8px";
+      h.textContent = "確定要交卷？";
+      const p1 = document.createElement("p");
+      p1.style.margin = "0 0 8px";
+      p1.textContent = unans.length
+        ? `尚有 ${unans.length} 題未作答（未答計零分並收入錯題本）：第 ${unans.map((x) => x.no).join("、")} 題`
+        : "所有 45 題均已作答！";
+      conf.append(h, p1);
+      if (flagged.length) {
+        const p2 = document.createElement("p");
+        p2.style.margin = "0 0 10px";
+        p2.textContent = `已標記待覆檢：第 ${flagged.map((x) => x.no).join("、")} 題`;
+        conf.append(p2);
+      }
+      const btnRow = document.createElement("div");
+      btnRow.style.cssText = "display:flex; gap:8px; flex-wrap:wrap;";
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = "btn btn-primary";
+      okBtn.textContent = "確認交卷";
+      okBtn.onclick = () => mockSettleAndSubmit("manual");
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn";
+      cancelBtn.textContent = "返去繼續作答";
+      cancelBtn.onclick = () => { mockShowConfirm = false; renderMockExam(); };
+      btnRow.append(okBtn, cancelBtn);
+      if (unans.length) {
+        const jumpBtn = document.createElement("button");
+        jumpBtn.type = "button";
+        jumpBtn.className = "btn";
+        jumpBtn.textContent = `跳去第 ${unans[0].no} 題`;
+        jumpBtn.onclick = () => {
+          mockDraft.currentNo = unans[0].no;
+          mockShowConfirm = false;
+          mockWriteDraft(mockDraft);
+          renderMockExam();
+        };
+        btnRow.append(jumpBtn);
+      }
+      conf.append(btnRow);
+      box.append(conf);
+    }
+
+    const qCard = document.createElement("div");
+    qCard.className = "card";
+    const metaLine = document.createElement("div");
+    metaLine.style.cssText = "font-size:13px; color:var(--text-muted); font-weight:700; margin-bottom:6px;";
+    metaLine.textContent = `${q.section} · 第 ${q.no} 題${flagSet.has(q.id) ? "（已標記）" : ""}`;
+    const instLine = document.createElement("div");
+    instLine.style.cssText = "font-size:14px; color:var(--text-muted);";
+    instLine.textContent = q.instruction || "";
+    qCard.append(metaLine, instLine);
+
+    if (q.passageId && passagesById.has(q.passageId)) {
+      const p = passagesById.get(q.passageId);
+      const toggleP = document.createElement("button");
+      toggleP.type = "button";
+      toggleP.className = "btn";
+      toggleP.style.margin = "8px 0";
+      toggleP.textContent = mockShowPassageOnMobile ? "收起原文／返題目" : `睇原文（${stripRuby(p.title)}）`;
+      toggleP.onclick = () => {
+        const y = window.scrollY;
+        mockShowPassageOnMobile = !mockShowPassageOnMobile;
+        renderMockExam();
+        window.scrollTo(0, y);
+      };
+      qCard.append(toggleP);
+      if (mockShowPassageOnMobile || window.innerWidth >= 768) {
+        const pBox = document.createElement("div");
+        pBox.className = "mock-passage";
+        const pTitle = document.createElement("div");
+        pTitle.style.cssText = "font-weight:700; margin-bottom:8px;";
+        pTitle.textContent = stripRuby(p.title);
+        pBox.append(pTitle);
+        for (const para of p.paragraphs || []) {
+          const pel = document.createElement("p");
+          pel.textContent = stripRuby(para);
+          pBox.append(pel);
+        }
+        qCard.append(pBox);
+      }
+    }
+
+    const promptDiv = document.createElement("div");
+    promptDiv.className = "mock-prompt";
+    promptDiv.textContent = stripRuby(q.prompt);
+    qCard.append(promptDiv);
+
+    const optsDiv = document.createElement("div");
+    optsDiv.className = "mock-opts";
+    const selectedIdx = ansMap[q.id];
+    (q.options || []).forEach((opt, oi) => {
+      const ob = document.createElement("button");
+      ob.type = "button";
+      ob.className = "mock-opt" + (selectedIdx === oi ? " selected" : "");
+      ob.textContent = `${oi + 1}. ${stripRuby(opt)}`;
+      ob.onclick = () => {
+        if (!mockDraft || mockDraft.status !== "in_progress") return;
+        if (mockDraft.deadlineAt <= Date.now()) { mockSettleAndSubmit("timeout"); return; }
+        mockDraft.answers[q.id] = oi;
+        mockWriteDraft(mockDraft);
+        renderMockExam();
+      };
+      optsDiv.append(ob);
+    });
+    qCard.append(optsDiv);
+
+    const footer = document.createElement("div");
+    footer.className = "mock-footer";
+    const navGroup = document.createElement("div");
+    navGroup.style.cssText = "display:flex; gap:8px; flex-wrap:wrap;";
+    const prevB = document.createElement("button");
+    prevB.type = "button";
+    prevB.className = "btn";
+    prevB.textContent = "← 上一題";
+    prevB.disabled = curNo <= 1;
+    prevB.onclick = () => { mockDraft.currentNo = curNo - 1; mockWriteDraft(mockDraft); renderMockExam(); };
+    const nextB = document.createElement("button");
+    nextB.type = "button";
+    nextB.className = "btn btn-primary";
+    nextB.textContent = "下一題 →";
+    nextB.disabled = curNo >= qs.length;
+    nextB.onclick = () => { mockDraft.currentNo = curNo + 1; mockWriteDraft(mockDraft); renderMockExam(); };
+    navGroup.append(prevB, nextB);
+
+    const actGroup = document.createElement("div");
+    actGroup.style.cssText = "display:flex; gap:8px; flex-wrap:wrap;";
+    const flagB = document.createElement("button");
+    flagB.type = "button";
+    flagB.className = "btn";
+    flagB.textContent = flagSet.has(q.id) ? "取消標記" : "標記題目";
+    flagB.onclick = () => {
+      if (flagSet.has(q.id)) flagSet.delete(q.id);
+      else flagSet.add(q.id);
+      mockDraft.flags = Array.from(flagSet);
+      mockWriteDraft(mockDraft);
+      renderMockExam();
+    };
+    const clearB = document.createElement("button");
+    clearB.type = "button";
+    clearB.className = "btn";
+    clearB.textContent = "清除答案";
+    clearB.disabled = !Number.isInteger(selectedIdx);
+    clearB.onclick = () => {
+      delete mockDraft.answers[q.id];
+      mockWriteDraft(mockDraft);
+      renderMockExam();
+    };
+    actGroup.append(flagB, clearB);
+    footer.append(navGroup, actGroup);
+    qCard.append(footer);
+    box.append(qCard);
+  }
+
+  document.getElementById("openMockN1Btn")?.addEventListener("click", openMockExam);
+  window.addEventListener("pagehide", () => { if (mockDraft && mockDraft.status === "in_progress") mockWriteDraft(mockDraft); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && mockDraft && mockDraft.status === "in_progress") mockWriteDraft(mockDraft);
+    else if (document.visibilityState === "visible" && mockDraft && mockDraft.status === "in_progress") mockTick();
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key === MOCK_STORAGE_KEY && mockDraft) {
+      const latest = mockReadDraft();
+      if (latest && latest.revision === mockPaper?.revision) {
+        mockDraft = latest;
+        if (mockDraft.status === "submitted") mockStopTimer();
+        renderMockExam();
+      }
+    }
+  });
+
   async function startQuiz() {
     const lvBar = document.getElementById("quizLevelFilter");
     if (lvBar) {
@@ -4155,6 +4730,7 @@
     "./data/verbs.json",
     "./data/kana-words.json",
     "./data/grammar_deep.json",
+    "./data/jlpt-mock/n1-01.json",
     ...LEVELS.flatMap((lv) => {
       const l = lv.toLowerCase();
       return [`./data/vocab_${l}.json`, `./data/grammar_${l}.json`, `./data/exercises_${l}.json`];

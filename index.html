@@ -1223,6 +1223,40 @@
     #bookReader small { display: block; font-size: 13px; color: var(--text-muted); }
     #bookReader a { color: var(--accent); text-underline-offset: .25em; }
     #bookReader .br-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+    #mockExam { max-width: 920px; margin: 0 auto; min-width: 0; overflow-wrap: anywhere; }
+    #mockExam .mock-topbar {
+      position: sticky; top: 8px; z-index: 20; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+    #mockExam .mock-timer { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 16px; }
+    #mockExam .mock-timer.warn { color: var(--primary); }
+    #mockExam .mock-drawer { display: none; margin-bottom: 12px; }
+    #mockExam .mock-drawer.open { display: block; }
+    #mockExam .mock-nav-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    #mockExam .mock-nav-btn {
+      min-width: 38px; min-height: 38px; padding: 4px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    #mockExam .mock-nav-btn.answered { background: var(--primary-soft); border-color: var(--primary); }
+    #mockExam .mock-nav-btn.flagged { border-style: dashed; border-width: 2px; border-color: var(--warning, #d97706); }
+    #mockExam .mock-nav-btn.current { background: var(--primary); color: #fff; border-color: var(--primary); }
+    #mockExam .mock-passage { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); margin-bottom: 12px; line-height: 1.8; font-family: var(--font-jp); }
+    #mockExam .mock-passage p { margin: 0 0 10px; }
+    #mockExam .mock-passage p:last-child { margin-bottom: 0; }
+    #mockExam .mock-evidence { background: rgba(217, 119, 6, 0.14); border-left: 3px solid var(--warning, #d97706); padding: 6px 10px; border-radius: 6px; }
+    #mockExam .mock-prompt { font-family: var(--font-jp); font-size: 19px; font-weight: 700; line-height: 1.7; white-space: pre-wrap; margin: 10px 0; }
+    #mockExam .mock-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    #mockExam .mock-opt {
+      display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 10px 14px;
+      text-align: left; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+      color: var(--text); font-family: var(--font-jp); font-size: 16px; line-height: 1.5; cursor: pointer;
+    }
+    #mockExam .mock-opt.selected { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+    #mockExam .mock-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-bottom: env(safe-area-inset-bottom, 8px); }
+    #mockExam .mock-footer .btn { min-height: 44px; }
+    #quizPromptChar, #fcMain { white-space: pre-wrap; overflow-wrap: anywhere; }
     #bookReader .br-controls .input-box { flex: 1 1 180px; min-width: 160px; }
     #bookReader .br-controls select.input-box { flex: 0 1 auto; }
     #brLesson figure > .jp[role="button"] { cursor: pointer; }
@@ -2098,6 +2132,14 @@
 
     <!-- TAB 5: QUIZ -->
     <section class="tab-panel" id="tab-quiz">
+      <div class="card" id="mockExamEntryBar" style="max-width:920px; margin:0 auto 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+        <div>
+          <h3 style="margin:0 0 4px; font-size:16px;">📝 JLPT N1 模擬試卷 01（言語知識・讀解）</h3>
+          <p style="margin:0; font-size:13px; color:var(--text-muted);">60 分鐘限時 · 45 題（文字語彙 20／文法 15／讀解 10，無聽解）· 錯題自動入錯題本與 SRS</p>
+        </div>
+        <button class="btn btn-primary" id="openMockN1Btn" type="button" style="min-height:44px;">開啟模擬試卷</button>
+      </div>
+      <section id="mockExam" style="display:none;"></section>
       <div class="quiz-wrap">
         <div class="panel-header">
           <div>
