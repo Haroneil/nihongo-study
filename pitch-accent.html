@@ -230,6 +230,19 @@
       <details><summary>未知重音可唔可以填 0？</summary>唔可以；0 係已知平板型，未知應留空或 null。</details>
     </section>
 
+    <section class="card">
+      <h2>6. 重音聽辨練習</h2>
+      <p>聽 Kisumi／Asa 讀同音異義詞（附助詞 が），揀返正確意思。重音唔同，意思就唔同。</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+        <button type="button" class="seg-btn active" id="quizPlayBtn" style="background:var(--primary); color:#fff; padding:9px 18px; border-radius:var(--radius-sm); font-size:14px;">🔊 播放</button>
+        <span id="quizMeta" style="font-size:13px; color:var(--text-muted);"></span>
+        <span id="quizScore" style="font-size:13px; font-weight:700; color:var(--primary);"></span>
+      </div>
+      <div id="quizOptions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+      <p id="quizFeedback" style="margin-top:12px; font-weight:600;"></p>
+      <button type="button" class="seg-btn" id="quizNextBtn" style="display:none; background:var(--surface-soft); padding:9px 18px; border-radius:var(--radius-sm); font-size:14px;">下一題 →</button>
+    </section>
+
     <p class="note">詞卡重音資料來源：<a href="https://github.com/mifunetoshiro/kanjium">Kanjium</a>（重音標示由 Uros O. 提供），CC BY-SA 4.0。覆蓋 N5–N1 詞彙約 72%（15,703／21,651，以詞形＋讀音完全吻合匹配）；多重音詞逐項顯示，未有可靠資料嘅詞唔顯示，唔估、唔填 0。</p>
   </main>
 
@@ -263,6 +276,78 @@
       draw();
     });
     draw();
+
+    // Pitch listening quiz (v3.4.0): homophones read with が by Kisumi/Asa.
+    const QUIZ_GROUPS = [{"kana":"はし","items":[{"id":"q0-0","jp":"橋","accent":2,"zh":"橋樑"},{"id":"q0-1","jp":"箸","accent":1,"zh":"筷子"},{"id":"q0-2","jp":"端","accent":0,"zh":"邊緣"}]},{"kana":"あめ","items":[{"id":"q1-0","jp":"雨","accent":1,"zh":"雨"},{"id":"q1-1","jp":"飴","accent":0,"zh":"糖"}]},{"kana":"かき","items":[{"id":"q2-0","jp":"柿","accent":0,"zh":"柿子"},{"id":"q2-1","jp":"牡蠣","accent":1,"zh":"蠔"}]},{"kana":"かみ","items":[{"id":"q3-0","jp":"紙","accent":2,"zh":"紙"},{"id":"q3-1","jp":"神","accent":1,"zh":"神"}]},{"kana":"いま","items":[{"id":"q4-0","jp":"今","accent":1,"zh":"而家"},{"id":"q4-1","jp":"居間","accent":2,"zh":"客廳"}]},{"kana":"さけ","items":[{"id":"q5-0","jp":"酒","accent":0,"zh":"酒"},{"id":"q5-1","jp":"鮭","accent":1,"zh":"三文魚"}]},{"kana":"はな","items":[{"id":"q6-0","jp":"花","accent":2,"zh":"花"},{"id":"q6-1","jp":"鼻","accent":0,"zh":"鼻"}]},{"kana":"かえる","items":[{"id":"q7-0","jp":"帰る","accent":1,"zh":"返去"},{"id":"q7-1","jp":"変える","accent":0,"zh":"改變"}]},{"kana":"かう","items":[{"id":"q8-0","jp":"買う","accent":0,"zh":"買"},{"id":"q8-1","jp":"飼う","accent":1,"zh":"飼養"}]},{"kana":"きる","items":[{"id":"q9-0","jp":"着る","accent":0,"zh":"著（衫）"},{"id":"q9-1","jp":"切る","accent":1,"zh":"切"}]},{"kana":"いし","items":[{"id":"q10-0","jp":"石","accent":2,"zh":"石頭"},{"id":"q10-1","jp":"意思","accent":1,"zh":"意思"}]},{"kana":"あき","items":[{"id":"q11-0","jp":"秋","accent":1,"zh":"秋天"},{"id":"q11-1","jp":"空き","accent":0,"zh":"空位"}]},{"kana":"あさ","items":[{"id":"q12-0","jp":"朝","accent":1,"zh":"朝早"},{"id":"q12-1","jp":"麻","accent":2,"zh":"麻"}]},{"kana":"うみ","items":[{"id":"q13-0","jp":"海","accent":1,"zh":"海"},{"id":"q13-1","jp":"膿","accent":2,"zh":"膿"}]}];
+    let quizPackPromise = null;
+    let quizAudio = null;
+    let quizCurrent = null;
+    let quizAnswered = 0;
+    let quizCorrect = 0;
+    function quizShuffle(a) {
+      const arr = [...a];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+    async function quizPlay() {
+      if (!quizCurrent) return;
+      try {
+        if (!quizPackPromise) {
+          quizPackPromise = fetch("audio/pitch-quiz.json").then((r) => {
+            if (!r.ok) throw new Error("pack " + r.status);
+            return r.json();
+          });
+        }
+        const pack = await quizPackPromise;
+        const b64 = pack[`quiz-${quizCurrent.item.id}-${quizCurrent.voice}`];
+        if (!b64) throw new Error("no clip");
+        if (quizAudio) { quizAudio.pause(); quizAudio.currentTime = 0; }
+        quizAudio = new Audio("data:audio/mpeg;base64," + b64);
+        await quizAudio.play();
+      } catch (e) {
+        quizPackPromise = null;
+        document.getElementById("quizFeedback").textContent = "音檔載入失敗，請檢查網絡再試。";
+      }
+    }
+    function quizNext() {
+      const group = QUIZ_GROUPS[Math.floor(Math.random() * QUIZ_GROUPS.length)];
+      const item = group.items[Math.floor(Math.random() * group.items.length)];
+      const voice = Math.random() < 0.5 ? "kisumi" : "asa";
+      quizCurrent = { group, item, voice, done: false };
+      document.getElementById("quizMeta").textContent =
+        `讀音：${group.kana}（${voice === "kisumi" ? "Kisumi" : "Asa"}）`;
+      document.getElementById("quizFeedback").textContent = "";
+      document.getElementById("quizNextBtn").style.display = "none";
+      const optEl = document.getElementById("quizOptions");
+      optEl.replaceChildren();
+      for (const opt of quizShuffle(group.items)) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "seg-btn";
+        b.style.cssText = "background:var(--surface-soft); padding:10px 18px; border-radius:var(--radius-sm); font-size:15px;";
+        b.textContent = opt.zh;
+        b.addEventListener("click", () => {
+          if (quizCurrent.done) return;
+          quizCurrent.done = true;
+          quizAnswered++;
+          const right = opt.id === item.id;
+          if (right) quizCorrect++;
+          b.style.background = right ? "var(--success-soft)" : "var(--primary-soft)";
+          document.getElementById("quizFeedback").textContent = right
+            ? `✓ 答啱！${item.jp}（${group.kana}）[${item.accent}] ＝ ${item.zh}`
+            : `✗ 係 ${item.jp}（${group.kana}）[${item.accent}] ＝ ${item.zh}，唔係「${opt.zh}」。再撳播放聽多次分別。`;
+          document.getElementById("quizScore").textContent = `成績 ${quizCorrect}／${quizAnswered}`;
+          document.getElementById("quizNextBtn").style.display = "inline-block";
+        });
+        optEl.append(b);
+      }
+    }
+    document.getElementById("quizPlayBtn").addEventListener("click", quizPlay);
+    document.getElementById("quizNextBtn").addEventListener("click", () => { quizNext(); quizPlay(); });
+    quizNext();
   </script>
 </body>
 </html>

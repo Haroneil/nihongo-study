@@ -363,6 +363,22 @@
     .jlpt-N2 { background: #ffedd5; color: #9a3412; }
     .jlpt-N1 { background: #ffe4e9; color: #9f1239; }
 
+    /* Curated common words (Kisumi/Asa voice pilot) */
+    .curated-card { margin-top: 16px; }
+    .curated-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+    .curated-title { font-size:16px; font-weight:700; margin:0 0 4px; }
+    .curated-desc { font-size:13px; color:var(--text-muted); margin:0; }
+    .curated-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+    .curated-word {
+      border:1.5px solid var(--border); background:var(--surface);
+      border-radius:12px; padding:10px 12px; text-align:left; cursor:pointer;
+      font-family:inherit; transition:border-color .15s, background .15s;
+    }
+    .curated-word:hover { border-color:var(--primary); background:var(--primary-soft); }
+    .curated-jp { font-family:var(--font-jp); font-size:18px; font-weight:700; color:var(--text); }
+    .curated-kana { font-family:var(--font-jp); font-size:13px; color:var(--primary); font-weight:600; }
+    .curated-zh { font-size:13px; color:var(--text-muted); }
+
     /* Kana Grid */
     .kana-layout {
       display: grid;
@@ -1906,6 +1922,20 @@
           </div>
         </div>
       </div>
+      <div class="card curated-card" id="curatedCard">
+        <div class="curated-head">
+          <div>
+            <h3 class="curated-title">常用精選詞配音</h3>
+            <p class="curated-desc">年月日・星期・時間・數量・食物・飲品，共 87 詞。撳詞即播，Kisumi／Asa 雙聲。</p>
+          </div>
+          <div class="segmented" id="curatedVoiceSwitch" role="group" aria-label="聲線">
+            <button type="button" class="seg-btn active" data-voice="kisumi">Kisumi</button>
+            <button type="button" class="seg-btn" data-voice="asa">Asa</button>
+          </div>
+        </div>
+        <div class="segmented" id="curatedCatSwitch" role="group" aria-label="分類" style="margin-bottom:12px;"></div>
+        <div class="curated-grid" id="curatedGrid"></div>
+      </div>
     </section>
 
     <!-- TAB 2: VOCAB (N5-N1) -->
@@ -3241,6 +3271,63 @@
       saveState();
       renderKanaGrid();
     });
+
+    // Curated common words voice pilot (v3.4.0): 87 words, Kisumi/Asa.
+    const CURATED_WORDS = [{"id":"w0","cat":"年月日","jp":"今日","kana":"きょう","zh":"今天"},{"id":"w1","cat":"年月日","jp":"明日","kana":"あした","zh":"明天"},{"id":"w2","cat":"年月日","jp":"昨日","kana":"きのう","zh":"昨天"},{"id":"w3","cat":"年月日","jp":"今年","kana":"ことし","zh":"今年"},{"id":"w4","cat":"年月日","jp":"来年","kana":"らいねん","zh":"明年"},{"id":"w5","cat":"年月日","jp":"去年","kana":"きょねん","zh":"去年"},{"id":"w6","cat":"年月日","jp":"今月","kana":"こんげつ","zh":"今個月"},{"id":"w7","cat":"年月日","jp":"来月","kana":"らいげつ","zh":"下個月"},{"id":"w8","cat":"年月日","jp":"先月","kana":"せんげつ","zh":"上個月"},{"id":"w9","cat":"年月日","jp":"今週","kana":"こんしゅう","zh":"今個星期"},{"id":"w10","cat":"年月日","jp":"来週","kana":"らいしゅう","zh":"下星期"},{"id":"w11","cat":"年月日","jp":"先週","kana":"せんしゅう","zh":"上星期"},{"id":"w12","cat":"年月日","jp":"毎日","kana":"まいにち","zh":"每日"},{"id":"w13","cat":"年月日","jp":"毎週","kana":"まいしゅう","zh":"每星期"},{"id":"w14","cat":"年月日","jp":"毎月","kana":"まいつき","zh":"每月"},{"id":"w15","cat":"星期","jp":"月曜日","kana":"げつようび","zh":"星期一"},{"id":"w16","cat":"星期","jp":"火曜日","kana":"かようび","zh":"星期二"},{"id":"w17","cat":"星期","jp":"水曜日","kana":"すいようび","zh":"星期三"},{"id":"w18","cat":"星期","jp":"木曜日","kana":"もくようび","zh":"星期四"},{"id":"w19","cat":"星期","jp":"金曜日","kana":"きんようび","zh":"星期五"},{"id":"w20","cat":"星期","jp":"土曜日","kana":"どようび","zh":"星期六"},{"id":"w21","cat":"星期","jp":"日曜日","kana":"にちようび","zh":"星期日"},{"id":"w22","cat":"星期","jp":"週末","kana":"しゅうまつ","zh":"週末"},{"id":"w23","cat":"星期","jp":"平日","kana":"へいじつ","zh":"平日"},{"id":"w24","cat":"時間","jp":"今","kana":"いま","zh":"而家"},{"id":"w25","cat":"時間","jp":"朝","kana":"あさ","zh":"朝早"},{"id":"w26","cat":"時間","jp":"昼","kana":"ひる","zh":"中午"},{"id":"w27","cat":"時間","jp":"夜","kana":"よる","zh":"夜晚"},{"id":"w28","cat":"時間","jp":"晩","kana":"ばん","zh":"傍晚／夜晚"},{"id":"w29","cat":"時間","jp":"午前","kana":"ごぜん","zh":"上午"},{"id":"w30","cat":"時間","jp":"午後","kana":"ごご","zh":"下午"},{"id":"w31","cat":"時間","jp":"時間","kana":"じかん","zh":"時間"},{"id":"w32","cat":"時間","jp":"一時間","kana":"いちじかん","zh":"一小時"},{"id":"w33","cat":"時間","jp":"一分","kana":"いっぷん","zh":"一分鐘"},{"id":"w34","cat":"時間","jp":"半","kana":"はん","zh":"一半／半"},{"id":"w35","cat":"時間","jp":"すぐ","kana":"すぐ","zh":"即刻"},{"id":"w36","cat":"時間","jp":"もうすぐ","kana":"もうすぐ","zh":"就快"},{"id":"w37","cat":"時間","jp":"まだ","kana":"まだ","zh":"仲未"},{"id":"w38","cat":"時間","jp":"もう","kana":"もう","zh":"已經"},{"id":"w39","cat":"數量","jp":"一つ","kana":"ひとつ","zh":"一個"},{"id":"w40","cat":"數量","jp":"二つ","kana":"ふたつ","zh":"兩個"},{"id":"w41","cat":"數量","jp":"三つ","kana":"みっつ","zh":"三個"},{"id":"w42","cat":"數量","jp":"四つ","kana":"よっつ","zh":"四個"},{"id":"w43","cat":"數量","jp":"五つ","kana":"いつつ","zh":"五個"},{"id":"w44","cat":"數量","jp":"六つ","kana":"むっつ","zh":"六個"},{"id":"w45","cat":"數量","jp":"七つ","kana":"ななつ","zh":"七個"},{"id":"w46","cat":"數量","jp":"八つ","kana":"やっつ","zh":"八個"},{"id":"w47","cat":"數量","jp":"九つ","kana":"ここのつ","zh":"九個"},{"id":"w48","cat":"數量","jp":"十","kana":"とお","zh":"十個"},{"id":"w49","cat":"數量","jp":"百","kana":"ひゃく","zh":"一百"},{"id":"w50","cat":"數量","jp":"千","kana":"せん","zh":"一千"},{"id":"w51","cat":"數量","jp":"万","kana":"まん","zh":"一萬"},{"id":"w52","cat":"數量","jp":"一人","kana":"ひとり","zh":"一個人"},{"id":"w53","cat":"數量","jp":"二人","kana":"ふたり","zh":"兩個人"},{"id":"w54","cat":"數量","jp":"三人","kana":"さんにん","zh":"三個人"},{"id":"w55","cat":"數量","jp":"一個","kana":"いっこ","zh":"一個（小物）"},{"id":"w56","cat":"數量","jp":"一本","kana":"いっぽん","zh":"一枝／一條"},{"id":"w57","cat":"數量","jp":"一枚","kana":"いちまい","zh":"一張"},{"id":"w58","cat":"數量","jp":"一回","kana":"いっかい","zh":"一次"},{"id":"w59","cat":"數量","jp":"全部","kana":"ぜんぶ","zh":"全部"},{"id":"w60","cat":"數量","jp":"半分","kana":"はんぶん","zh":"一半"},{"id":"w61","cat":"食物","jp":"ご飯","kana":"ごはん","zh":"飯"},{"id":"w62","cat":"食物","jp":"パン","kana":"ぱん","zh":"麵包"},{"id":"w63","cat":"食物","jp":"ラーメン","kana":"らーめん","zh":"拉麵"},{"id":"w64","cat":"食物","jp":"寿司","kana":"すし","zh":"壽司"},{"id":"w65","cat":"食物","jp":"肉","kana":"にく","zh":"肉"},{"id":"w66","cat":"食物","jp":"魚","kana":"さかな","zh":"魚"},{"id":"w67","cat":"食物","jp":"野菜","kana":"やさい","zh":"蔬菜"},{"id":"w68","cat":"食物","jp":"果物","kana":"くだもの","zh":"生果"},{"id":"w69","cat":"食物","jp":"卵","kana":"たまご","zh":"雞蛋"},{"id":"w70","cat":"食物","jp":"味噌汁","kana":"みそしる","zh":"味噌湯"},{"id":"w71","cat":"食物","jp":"サラダ","kana":"さらだ","zh":"沙律"},{"id":"w72","cat":"食物","jp":"ケーキ","kana":"けーき","zh":"蛋糕"},{"id":"w73","cat":"食物","jp":"りんご","kana":"りんご","zh":"蘋果"},{"id":"w74","cat":"食物","jp":"みかん","kana":"みかん","zh":"柑"},{"id":"w75","cat":"食物","jp":"バナナ","kana":"ばなな","zh":"香蕉"},{"id":"w76","cat":"飲品","jp":"水","kana":"みず","zh":"水"},{"id":"w77","cat":"飲品","jp":"お茶","kana":"おちゃ","zh":"茶"},{"id":"w78","cat":"飲品","jp":"コーヒー","kana":"こーひー","zh":"咖啡"},{"id":"w79","cat":"飲品","jp":"紅茶","kana":"こうちゃ","zh":"紅茶"},{"id":"w80","cat":"飲品","jp":"牛乳","kana":"ぎゅうにゅう","zh":"牛奶"},{"id":"w81","cat":"飲品","jp":"ジュース","kana":"じゅーす","zh":"果汁"},{"id":"w82","cat":"飲品","jp":"ビール","kana":"びーる","zh":"啤酒"},{"id":"w83","cat":"飲品","jp":"ワイン","kana":"わいん","zh":"紅酒"},{"id":"w84","cat":"飲品","jp":"お酒","kana":"おさけ","zh":"酒"},{"id":"w85","cat":"飲品","jp":"コーラ","kana":"こーら","zh":"可樂"},{"id":"w86","cat":"飲品","jp":"飲み物","kana":"のみもの","zh":"飲品"}];
+    let curatedVoice = "kisumi";
+    let curatedCat = "年月日";
+    let curatedPackPromise = null;
+    let curatedAudio = null;
+    function renderCurated() {
+      const catEl = document.getElementById("curatedCatSwitch");
+      const grid = document.getElementById("curatedGrid");
+      if (!catEl || !grid) return;
+      const cats = [...new Set(CURATED_WORDS.map((w) => w.cat))];
+      catEl.innerHTML = cats.map((c) =>
+        `<button type="button" class="seg-btn ${c === curatedCat ? "active" : ""}" data-cat="${c}">${c}</button>`).join("");
+      grid.innerHTML = CURATED_WORDS.filter((w) => w.cat === curatedCat).map((w) =>
+        `<button type="button" class="curated-word" data-curated-id="${w.id}" data-kana="${w.kana}">
+           <div class="curated-jp">${w.jp} 🔊</div>
+           <div class="curated-kana">${w.kana}</div>
+           <div class="curated-zh">${w.zh}</div>
+         </button>`).join("");
+    }
+    async function playCurated(id, kana) {
+      try {
+        if (!curatedPackPromise) {
+          curatedPackPromise = fetch("audio/curated-words.json").then((r) => {
+            if (!r.ok) throw new Error("pack " + r.status);
+            return r.json();
+          });
+        }
+        const pack = await curatedPackPromise;
+        const b64 = pack[`cur-${id}-${curatedVoice}`];
+        if (!b64) throw new Error("no clip");
+        if (curatedAudio) { curatedAudio.pause(); curatedAudio.currentTime = 0; }
+        curatedAudio = new Audio("data:audio/mpeg;base64," + b64);
+        await curatedAudio.play();
+      } catch (e) {
+        curatedPackPromise = null;
+        speakJP(kana);
+      }
+    }
+    document.getElementById("curatedCatSwitch")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      curatedCat = btn.dataset.cat;
+      renderCurated();
+    });
+    document.getElementById("curatedVoiceSwitch")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-voice]");
+      if (!btn) return;
+      curatedVoice = btn.dataset.voice;
+      document.querySelectorAll("#curatedVoiceSwitch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+    document.getElementById("curatedGrid")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-curated-id]");
+      if (btn) playCurated(btn.dataset.curatedId, btn.dataset.kana);
+    });
+    renderCurated();
 
   </script>
   <script src="js/pitch-accent.js"></script>
