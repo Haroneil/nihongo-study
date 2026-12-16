@@ -1828,7 +1828,7 @@
       <div class="panel-header">
         <div>
           <h2 class="panel-title" id="kanaTitle">五十音圖（清音 46 音）</h2>
-          <p class="panel-desc">點擊假名即可發音及查看平假名／片假名對照，並標記已掌握。</p>
+          <p class="panel-desc">點擊假名即可發音（平假名 Kisumi・片假名 Asa 配音）及查看對照，並標記已掌握。</p>
         </div>
         <div class="toolbar">
           <div class="segmented" id="kanaSectionSwitch">
@@ -3162,9 +3162,36 @@
     document.getElementById("kanaExpandBtn")?.addEventListener("click", () => {
       document.getElementById("kanaDetailCard")?.classList.remove("collapsed");
     });
+    // Kana voice pilot (v3.2.7): hiragana = Kisumi, katakana = Asa.
+    // Pre-rendered clips packed as base64 in audio/kana-{voice}.json
+    // (107 clips each, lazy-loaded once, SW cache-first); TTS fallback on error.
+    let kanaVoiceAudio = null;
+    const kanaVoicePacks = {};
+    async function playKanaVoice(item) {
+      if (!item) return;
+      const voice = kanaMode === "katakana" ? "asa" : "kisumi";
+      try {
+        if (!kanaVoicePacks[voice]) {
+          kanaVoicePacks[voice] = fetch(`audio/kana-${voice}.json`).then((r) => {
+            if (!r.ok) throw new Error("pack " + r.status);
+            return r.json();
+          });
+        }
+        const pack = await kanaVoicePacks[voice];
+        const b64 = pack[item.id];
+        if (!b64) throw new Error("no clip " + item.id);
+        if (kanaVoiceAudio) { kanaVoiceAudio.pause(); kanaVoiceAudio.currentTime = 0; }
+        kanaVoiceAudio = new Audio("data:audio/mpeg;base64," + b64);
+        await kanaVoiceAudio.play();
+      } catch (e) {
+        delete kanaVoicePacks[voice];
+        speakJP(item.hira);
+      }
+    }
+
     document.getElementById("kanaMiniSpeakBtn")?.addEventListener("click", () => {
       const item = ALL_KANA.find((k) => k.id === selectedKanaId);
-      if (item) speakJP(item.hira);
+      if (item) playKanaVoice(item);
     });
 
     document.getElementById("kanaGrid").addEventListener("click", (e) => {
@@ -3172,7 +3199,7 @@
       if (!cell) return;
       selectedKanaId = cell.dataset.kanaId;
       const item = ALL_KANA.find((k) => k.id === selectedKanaId);
-      if (item) speakJP(item.hira);
+      if (item) playKanaVoice(item);
       renderKanaGrid();
     });
 
@@ -3196,7 +3223,7 @@
 
     document.getElementById("detailSpeakBtn").addEventListener("click", () => {
       const item = ALL_KANA.find((k) => k.id === selectedKanaId);
-      if (item) speakJP(item.hira);
+      if (item) playKanaVoice(item);
     });
 
     document.getElementById("detailMasterBtn").addEventListener("click", () => {

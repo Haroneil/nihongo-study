@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.2.6";
+const APP_VERSION = "v3.2.7";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -81,11 +81,11 @@ self.addEventListener("fetch", (e) => {
 
   const path = url.pathname;
   const isData = path.includes("/data/");
-  const isPack = path.includes("/speech/") || path.includes("/topics/");
+  const isPack = path.includes("/speech/") || path.includes("/topics/") || path.includes("/audio/");
 
   if (isPack) {
     // Speech audio rarely changes: keep pure cache-first so playback never re-downloads.
-    if (path.includes("/speech/")) {
+    if (path.includes("/speech/") || path.includes("/audio/")) {
       e.respondWith(
         matchAny(req).then((cached) => {
           if (cached) return cached;
