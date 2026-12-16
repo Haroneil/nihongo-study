@@ -184,7 +184,7 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
   }
 
-  const RUBY_RE = /([^\s\[\]。、！？「」（）()，,＿_]+)\[([ぁ-ゖァ-ヺー]+)\]/g;
+  const RUBY_RE = /([一-鿿々ヶァ-ヺー]+[ぁ-ゖ]*)\[([ぁ-ゖァ-ヺー]+)\]/g;
   function renderRuby(input) {
     const str = String(input == null ? "" : input);
     let out = "";
