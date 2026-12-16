@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.6.1";
+  const APP_VER = "v3.6.2";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -3835,8 +3835,27 @@
   };
 
   // ---- INDEPENDENT JLPT MOCK EXAM CONTROLLER ----
-  const MOCK_STORAGE_KEY = "nihongo:mock:n1:01:v1";
-  const MOCK_PAPER_URL = "./data/jlpt-mock/n1-01.json";
+  const MOCK_LEVELS = ["n5", "n4", "n3", "n2", "n1"];
+  const MOCK_LEVEL_META = {
+    n5: "40 分鐘限時 · 30 題（文字語彙 15／文法 10／讀解 5，無聽解）· 錯題自動入錯題本與 SRS",
+    n4: "45 分鐘限時 · 35 題（文字語彙 15／文法 10／讀解 10，無聽解）· 錯題自動入錯題本與 SRS",
+    n3: "50 分鐘限時 · 40 題（文字語彙 18／文法 12／讀解 10，無聽解）· 錯題自動入錯題本與 SRS",
+    n2: "60 分鐘限時 · 45 題（文字語彙 20／文法 15／讀解 10，無聽解）· 錯題自動入錯題本與 SRS",
+    n1: "60 分鐘限時 · 45 題（文字語彙 20／文法 15／讀解 10，無聽解）· 錯題自動入錯題本與 SRS"
+  };
+  function mockNormLevel(lv) {
+    const s = String(lv || "").toLowerCase();
+    return MOCK_LEVELS.includes(s) ? s : "n1";
+  }
+  function mockStorageKey(lv) {
+    return `nihongo:mock:${mockNormLevel(lv)}:01:v1`;
+  }
+  function mockPaperUrl(lv) {
+    return `./data/jlpt-mock/${mockNormLevel(lv)}-01.json`;
+  }
+  let mockActiveLevel = "n1";
+  let mockLoadSeq = 0;
+  const mockPaperCache = {};
   let mockPaper = null;
   let mockDraft = null;
   let mockTimerId = null;
@@ -3851,9 +3870,9 @@
     return "att-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
   }
 
-  function mockReadDraft() {
+  function mockReadDraft(lv = mockActiveLevel) {
     try {
-      const raw = localStorage.getItem(MOCK_STORAGE_KEY);
+      const raw = localStorage.getItem(mockStorageKey(lv));
       if (!raw) return null;
       const d = JSON.parse(raw);
       return d && typeof d === "object" ? d : null;
@@ -3862,9 +3881,9 @@
     }
   }
 
-  function mockWriteDraft(draft) {
+  function mockWriteDraft(draft, lv = mockActiveLevel) {
     try {
-      localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(draft));
+      localStorage.setItem(mockStorageKey(lv), JSON.stringify(draft));
       return true;
     } catch (e) {
       if (!mockStorageWarned) {
@@ -3929,7 +3948,7 @@
     }
     mockDraft.status = "submitted";
     mockDraft.submittedAt = Date.now();
-    mockWriteDraft(mockDraft);
+    mockWriteDraft(mockDraft, mockActiveLevel);
     if (reason === "timeout") showToast("作答時間已到，系統已自動交卷。");
     renderMockExam();
   }
@@ -3962,6 +3981,28 @@
     mockTimerId = setInterval(mockTick, 1000);
   }
 
+  function mockSaveAndClearInMemory() {
+    if (mockDraft && mockDraft.status === "in_progress") {
+      mockWriteDraft(mockDraft, mockActiveLevel);
+    }
+    mockStopTimer();
+    mockPaper = null;
+    mockDraft = null;
+    mockWarn5Done = false;
+    mockWarn1Done = false;
+    mockShowConfirm = false;
+    mockDrawerOpen = false;
+    mockShowPassageOnMobile = false;
+  }
+
+  function mockSyncEntryDesc() {
+    const sel = document.getElementById("mockLevelSelect");
+    const desc = document.getElementById("mockExamEntryDesc");
+    if (!sel || !desc) return;
+    const lv = mockNormLevel(sel.value);
+    desc.textContent = MOCK_LEVEL_META[lv] || MOCK_LEVEL_META.n1;
+  }
+
   function mockBeginAttempt() {
     const now = Date.now();
     mockWarn5Done = false;
@@ -3971,6 +4012,7 @@
     mockShowPassageOnMobile = false;
     mockDraft = {
       attemptId: mockNewAttemptId(),
+      paperId: mockPaper.id,
       revision: mockPaper.revision,
       startedAt: now,
       deadlineAt: now + (mockPaper.durationSeconds || 3600) * 1000,
@@ -3979,13 +4021,14 @@
       flags: [],
       status: "in_progress"
     };
-    mockWriteDraft(mockDraft);
+    mockWriteDraft(mockDraft, mockActiveLevel);
     mockStartTimer();
     renderMockExam();
   }
 
   function closeMockExam() {
-    mockStopTimer();
+    mockLoadSeq += 1;
+    mockSaveAndClearInMemory();
     const box = document.getElementById("mockExam");
     const wrap = document.querySelector("#tab-quiz .quiz-wrap");
     const entry = document.getElementById("mockExamEntryBar");
@@ -3997,7 +4040,14 @@
     if (entry) entry.style.display = "flex";
   }
 
-  async function openMockExam() {
+  async function openMockExam(requestedLevel) {
+    const sel = document.getElementById("mockLevelSelect");
+    const targetLv = mockNormLevel(requestedLevel || sel?.value || mockActiveLevel);
+    mockSaveAndClearInMemory();
+    mockActiveLevel = targetLv;
+    if (sel) sel.value = targetLv;
+    mockSyncEntryDesc();
+
     const box = document.getElementById("mockExam");
     const wrap = document.querySelector("#tab-quiz .quiz-wrap");
     const entry = document.getElementById("mockExamEntryBar");
@@ -4005,18 +4055,32 @@
     if (wrap) wrap.style.display = "none";
     if (entry) entry.style.display = "none";
     box.style.display = "block";
-    box.innerHTML = '<div class="card">載入 JLPT N1 模擬試卷中…</div>';
+    box.innerHTML = `<div class="card">載入 JLPT ${esc(targetLv.toUpperCase())} 模擬試卷中…</div>`;
 
+    const seq = ++mockLoadSeq;
+    let paper = mockPaperCache[targetLv] || null;
     try {
-      if (!mockPaper) mockPaper = await fetchJSON(MOCK_PAPER_URL);
+      if (!paper) {
+        paper = await fetchJSON(mockPaperUrl(targetLv));
+      }
     } catch (e) {
+      if (seq !== mockLoadSeq) return;
       box.innerHTML = '<div class="card"><p>未能載入試卷，請檢查網路或離線快取。</p><button type="button" class="btn" id="mockBackBtn">返回小測驗</button></div>';
       document.getElementById("mockBackBtn")?.addEventListener("click", closeMockExam);
       return;
     }
+    if (seq !== mockLoadSeq) return;
+    if (!paper || paper.id !== `mock:${targetLv}:01` || !Number.isInteger(paper.revision)) {
+      box.innerHTML = '<div class="card"><p>試卷資料格式異常，請稍後再試。</p><button type="button" class="btn" id="mockBackBtn">返回小測驗</button></div>';
+      document.getElementById("mockBackBtn")?.addEventListener("click", closeMockExam);
+      return;
+    }
+    mockPaperCache[targetLv] = paper;
+    mockPaper = paper;
 
-    const saved = mockReadDraft();
-    if (saved && saved.revision === mockPaper.revision && saved.status === "in_progress") {
+    const saved = mockReadDraft(targetLv);
+    const samePaper = !saved?.paperId || saved.paperId === mockPaper.id;
+    if (saved && samePaper && saved.revision === mockPaper.revision && saved.status === "in_progress") {
       mockDraft = saved;
       if (mockDraft.deadlineAt <= Date.now()) {
         mockSettleAndSubmit("timeout");
@@ -4026,7 +4090,7 @@
       renderMockExam();
       return;
     }
-    if (saved && saved.revision === mockPaper.revision && saved.status === "submitted") {
+    if (saved && samePaper && saved.revision === mockPaper.revision && saved.status === "submitted") {
       mockDraft = saved;
       renderMockExam();
       return;
@@ -4041,17 +4105,20 @@
     box.textContent = "";
 
     if (!mockDraft) {
-      const saved = mockReadDraft();
+      const saved = mockReadDraft(mockActiveLevel);
       const mismatchNote = saved && saved.revision !== mockPaper.revision
         ? '<p style="color:var(--primary); font-weight:700;">偵測到試卷已更新版本（v' + esc(mockPaper.revision) + '），舊作答紀錄不再適用，請重新開考。</p>'
         : "";
+      const mins = Math.round((mockPaper.durationSeconds || 3600) / 60);
+      const totalQ = (mockPaper.questions || []).length;
+      const secSummary = (mockPaper.sections || []).map((s) => `${s.name} ${s.count}`).join("／");
       const card = document.createElement("div");
       card.className = "card";
       card.innerHTML = `
         <h2 style="margin:0 0 8px;">${esc(mockPaper.title)}</h2>
         ${mismatchNote}
         <ul style="margin:0 0 14px; padding-left:20px; line-height:1.7;">
-          <li>限時：60 分鐘（45 題：文字語彙 20／文法 15／讀解 10，不設聽解）</li>
+          <li>限時：${mins} 分鐘（${totalQ} 題：${esc(secSummary)}，不設聽解）</li>
           <li>計時開始後就算切換分頁或暫時離開仍會繼續倒數，夠鐘自動交卷</li>
           <li>考試途中隱藏振假名、朗讀、拆句查詞及解析；交卷後統一顯示成績、解析與依據段落</li>
         </ul>
@@ -4107,7 +4174,7 @@
       headerCard.className = "card";
       headerCard.style.marginBottom = "14px";
       headerCard.innerHTML = `
-        <h2 style="margin:0 0 6px;">模擬試卷成績：${totalOk} / ${qs.length}（${pct}%）</h2>
+        <h2 style="margin:0 0 6px;">${esc(mockPaper.level)} 模擬試卷成績：${totalOk} / ${qs.length}（${pct}%）</h2>
         <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">正確 ${totalOk} · 錯答 ${totalWrong} · 未答 ${totalBlank}（錯題及未答已收錄至錯題本與 SRS）</p>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">${secHtml}</div>
         ${weakHtml}
@@ -4126,7 +4193,7 @@
         const p = q.passageId ? passagesById.get(q.passageId) : null;
         const evSet = new Set(q.evidence || []);
         const pHtml = p
-          ? `<details style="margin:8px 0;"><summary style="cursor:pointer; font-weight:600;">查看原文及依據段落（${esc(p.title)}）</summary><div class="mock-passage" style="margin-top:8px;">${p.paragraphs.map((para, pi) => `<p class="${evSet.has(pi + 1) ? "mock-evidence" : ""}">${renderRuby(para)}</p>`).join("")}</div></details>`
+          ? `<details style="margin:8px 0;"><summary style="cursor:pointer; font-weight:600;">查看原文及依據段落（${renderRuby(p.title)}）</summary><div class="mock-passage" style="margin-top:8px;">${p.paragraphs.map((para, pi) => `<p class="${evSet.has(pi + 1) ? "mock-evidence" : ""}">${renderRuby(para)}</p>`).join("")}</div></details>`
           : "";
         const item = document.createElement("div");
         item.className = "card";
@@ -4164,10 +4231,13 @@
     const rem = mockDraft.deadlineAt - Date.now();
     timerSpan.textContent = mockFormatMMSS(rem);
     if (rem <= 5 * 60 * 1000) timerSpan.classList.add("warn");
+    const lvBadge = document.createElement("span");
+    lvBadge.className = "tag";
+    lvBadge.textContent = mockPaper.level || mockActiveLevel.toUpperCase();
     const progSpan = document.createElement("span");
     progSpan.style.fontSize = "13px";
     progSpan.textContent = `第 ${curNo} / ${qs.length} 題 · 已答 ${answeredCount} / ${qs.length}`;
-    leftInfo.append(timerSpan, progSpan);
+    leftInfo.append(lvBadge, timerSpan, progSpan);
 
     const rightBtns = document.createElement("div");
     rightBtns.style.cssText = "display:flex; gap:6px; flex-wrap:wrap;";
@@ -4237,7 +4307,7 @@
       p1.style.margin = "0 0 8px";
       p1.textContent = unans.length
         ? `尚有 ${unans.length} 題未作答（未答計零分並收入錯題本）：第 ${unans.map((x) => x.no).join("、")} 題`
-        : "所有 45 題均已作答！";
+        : `所有 ${qs.length} 題均已作答！`;
       conf.append(h, p1);
       if (flagged.length) {
         const p2 = document.createElement("p");
@@ -4386,15 +4456,20 @@
     box.append(qCard);
   }
 
-  document.getElementById("openMockN1Btn")?.addEventListener("click", openMockExam);
-  window.addEventListener("pagehide", () => { if (mockDraft && mockDraft.status === "in_progress") mockWriteDraft(mockDraft); });
+  document.getElementById("mockLevelSelect")?.addEventListener("change", mockSyncEntryDesc);
+  mockSyncEntryDesc();
+  document.getElementById("openMockN1Btn")?.addEventListener("click", () => {
+    const sel = document.getElementById("mockLevelSelect");
+    openMockExam(sel ? sel.value : mockActiveLevel);
+  });
+  window.addEventListener("pagehide", () => { if (mockDraft && mockDraft.status === "in_progress") mockWriteDraft(mockDraft, mockActiveLevel); });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && mockDraft && mockDraft.status === "in_progress") mockWriteDraft(mockDraft);
+    if (document.visibilityState === "hidden" && mockDraft && mockDraft.status === "in_progress") mockWriteDraft(mockDraft, mockActiveLevel);
     else if (document.visibilityState === "visible" && mockDraft && mockDraft.status === "in_progress") mockTick();
   });
   window.addEventListener("storage", (e) => {
-    if (e.key === MOCK_STORAGE_KEY && mockDraft) {
-      const latest = mockReadDraft();
+    if (e.key === mockStorageKey(mockActiveLevel) && mockDraft) {
+      const latest = mockReadDraft(mockActiveLevel);
       if (latest && latest.revision === mockPaper?.revision) {
         mockDraft = latest;
         if (mockDraft.status === "submitted") mockStopTimer();
@@ -4813,6 +4888,10 @@
     "./data/pitch.json",
     "./data/grammar_deep.json",
     "./data/jlpt-mock/n1-01.json",
+    "./data/jlpt-mock/n5-01.json",
+    "./data/jlpt-mock/n4-01.json",
+    "./data/jlpt-mock/n3-01.json",
+    "./data/jlpt-mock/n2-01.json",
     ...LEVELS.flatMap((lv) => {
       const l = lv.toLowerCase();
       return [`./data/vocab_${l}.json`, `./data/grammar_${l}.json`, `./data/exercises_${l}.json`];

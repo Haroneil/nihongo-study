@@ -2171,10 +2171,19 @@
     <section class="tab-panel" id="tab-quiz">
       <div class="card" id="mockExamEntryBar" style="max-width:920px; margin:0 auto 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
         <div>
-          <h3 style="margin:0 0 4px; font-size:16px;">📝 JLPT N1 模擬試卷 01（言語知識・讀解）</h3>
-          <p style="margin:0; font-size:13px; color:var(--text-muted);">60 分鐘限時 · 45 題（文字語彙 20／文法 15／讀解 10，無聽解）· 錯題自動入錯題本與 SRS</p>
+          <h3 style="margin:0 0 4px; font-size:16px;">📝 JLPT 模擬試卷 01（N5–N1 言語知識・讀解）</h3>
+          <p id="mockExamEntryDesc" style="margin:0; font-size:13px; color:var(--text-muted);">60 分鐘限時 · 45 題（文字語彙 20／文法 15／讀解 10，無聽解）· 錯題自動入錯題本與 SRS</p>
         </div>
-        <button class="btn btn-primary" id="openMockN1Btn" type="button" style="min-height:44px;">開啟模擬試卷</button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <select id="mockLevelSelect" class="input-box" aria-label="選擇模擬試卷級別" style="min-height:44px; min-width:88px;">
+            <option value="n5">N5</option>
+            <option value="n4">N4</option>
+            <option value="n3">N3</option>
+            <option value="n2">N2</option>
+            <option value="n1" selected>N1</option>
+          </select>
+          <button class="btn btn-primary" id="openMockN1Btn" type="button" style="min-height:44px;">開啟模擬試卷</button>
+        </div>
       </div>
       <section id="mockExam" style="display:none;"></section>
       <div class="quiz-wrap">

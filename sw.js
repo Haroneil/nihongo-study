@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.6.1";
+const APP_VERSION = "v3.6.2";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -42,6 +42,10 @@ const DATA_ASSETS = [
   "./data/exercises_n2.json",
   "./data/exercises_n1.json",
   "./data/jlpt-mock/n1-01.json",
+  "./data/jlpt-mock/n5-01.json",
+  "./data/jlpt-mock/n4-01.json",
+  "./data/jlpt-mock/n3-01.json",
+  "./data/jlpt-mock/n2-01.json",
   "./data/license-lexicon-attribution.txt",
   "./data/license-lexical-lessons.txt"
 ];
