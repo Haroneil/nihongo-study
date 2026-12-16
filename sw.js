@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.2.8";
+const APP_VERSION = "v3.2.9";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -84,8 +84,25 @@ self.addEventListener("fetch", (e) => {
   const isPack = path.includes("/speech/") || path.includes("/topics/") || path.includes("/audio/");
 
   if (isPack) {
+    // Kana voice packs (audio/*.json) get revised in place: network-first so
+    // fixes reach users immediately, cached copy only as offline fallback.
+    // (v3.2.8 lesson: cache-first in the static packs cache hid the fix.)
+    if (path.includes("/audio/")) {
+      e.respondWith(
+        fetch(req, { cache: "no-cache" })
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_PACKS).then((c) => c.put(req, copy));
+            }
+            return res;
+          })
+          .catch(() => matchAny(req))
+      );
+      return;
+    }
     // Speech audio rarely changes: keep pure cache-first so playback never re-downloads.
-    if (path.includes("/speech/") || path.includes("/audio/")) {
+    if (path.includes("/speech/")) {
       e.respondWith(
         matchAny(req).then((cached) => {
           if (cached) return cached;
