@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.2.2";
+  const APP_VER = "v3.2.3";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -21,6 +21,16 @@
     if (p.readLessons && typeof p.readLessons === "object" && !Array.isArray(p.readLessons)) {
       for (const [k, v] of Object.entries(p.readLessons)) {
         if (Array.isArray(v)) base.readLessons[k] = v.filter((x) => typeof x === "string");
+      }
+    }
+    // Answer accuracy stats for the weakness map: { byType: { label: {ok, ng} } }
+    base.answerStats = { byType: {} };
+    if (p.answerStats && typeof p.answerStats === "object" && p.answerStats.byType && typeof p.answerStats.byType === "object") {
+      for (const [k, v] of Object.entries(p.answerStats.byType)) {
+        if (!v || typeof v !== "object") continue;
+        const ok = Math.max(0, Math.floor(Number(v.ok) || 0));
+        const ng = Math.max(0, Math.floor(Number(v.ng) || 0));
+        if (ok + ng > 0) base.answerStats.byType[String(k).slice(0, 80)] = { ok, ng };
       }
     }
     base.srs = {};
@@ -57,10 +67,12 @@
     else {
       state.masteredKanji = state.masteredKanji || [];
       state.srs = state.srs || {};
+      state.answerStats = state.answerStats || { byType: {} };
     }
   } catch (e) {
     state.masteredKanji = state.masteredKanji || [];
     state.srs = state.srs || {};
+    state.answerStats = state.answerStats || { byType: {} };
   }
 
   // ---- SRS (Spaced Repetition) helpers ----
@@ -167,6 +179,103 @@
     updateSrsBadges();
     return true;
   }
+
+  // ---- Weakness map (弱點地圖) ----
+  function weakCategoryOf(w) {
+    const label = String((w && w.typeLabel) || "其他");
+    return label.split("・")[0].split("｜")[0].trim() || "其他";
+  }
+  function recordAnswerStat(typeLabel, ok) {
+    try {
+      const cat = weakCategoryOf({ typeLabel: typeLabel || "其他" });
+      state.answerStats = state.answerStats || { byType: {} };
+      state.answerStats.byType = state.answerStats.byType || {};
+      const cur = state.answerStats.byType[cat] || { ok: 0, ng: 0 };
+      if (ok) cur.ok += 1; else cur.ng += 1;
+      state.answerStats.byType[cat] = cur;
+    } catch (e) {}
+  }
+  function renderWeakMap() {
+    const box = document.getElementById("weakMapBody");
+    if (!box) return;
+    const wrong = Array.isArray(state.wrong) ? state.wrong : [];
+    const byCat = {};
+    const byLevel = {};
+    wrong.forEach((w) => {
+      const cat = weakCategoryOf(w);
+      byCat[cat] = (byCat[cat] || 0) + 1;
+      const m = String(w.typeLabel || w.level || "").match(/N[1-5]/);
+      if (m) byLevel[m[0]] = (byLevel[m[0]] || 0) + 1;
+    });
+    const catRows = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const stats = (state.answerStats && state.answerStats.byType) || {};
+    const accRows = Object.entries(stats)
+      .map(([cat, v]) => ({ cat, ok: v.ok || 0, ng: v.ng || 0, total: (v.ok || 0) + (v.ng || 0) }))
+      .filter((r) => r.total >= 3)
+      .sort((a, b) => a.ok / a.total - b.ok / b.total)
+      .slice(0, 6);
+    // SRS due forecast: overdue+today, then next 6 days
+    const today = todayStr();
+    const forecast = [];
+    for (let i = 0; i < 7; i++) forecast.push({ date: addDaysStr(today, i), n: 0 });
+    Object.values(state.srs || {}).forEach((e) => {
+      if (!e || !e.due) return;
+      if (e.due <= today) forecast[0].n += 1;
+      else {
+        const slot = forecast.find((f) => f.date === e.due);
+        if (slot) slot.n += 1;
+      }
+    });
+    const maxCat = catRows.length ? catRows[0][1] : 0;
+    const maxFc = Math.max(1, ...forecast.map((f) => f.n));
+    const bar = (pct, color) =>
+      `<div class="progress-track" style="flex:1;"><div class="progress-fill" style="width:${Math.max(0, Math.min(100, pct))}%;${color ? ` background:${color};` : ""}"></div></div>`;
+    let html = "";
+    if (!wrong.length && !accRows.length && !Object.keys(state.srs || {}).length) {
+      html = `<p style="margin:0; font-size:13px; color:var(--text-muted);">暫時未有數據。做小測驗或教材課內測驗之後，答錯嘅題目會喺度按題型／教材冊分類，幫你睇邊度最弱。</p>`;
+    } else {
+      if (catRows.length) {
+        html += `<div style="font-size:13px; font-weight:600; margin-bottom:6px;">錯題分佈（共 ${wrong.length} 題${Object.keys(byLevel).length ? "；等級：" + LEVELS.filter((lv) => byLevel[lv]).map((lv) => `${lv} ${byLevel[lv]}`).join("、") : ""}）</div>`;
+        html += catRows.map(([cat, n]) =>
+          `<div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px;"><span style="min-width:110px; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(cat)}</span>${bar(maxCat ? (n / maxCat) * 100 : 0, "var(--primary)")}<strong>${n}</strong></div>`
+        ).join("");
+      }
+      if (accRows.length) {
+        html += `<div style="font-size:13px; font-weight:600; margin:12px 0 6px;">答題正確率（最弱在前，只計答過 3 題以上）</div>`;
+        html += accRows.map((r) => {
+          const pct = Math.round((r.ok / r.total) * 100);
+          return `<div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px;"><span style="min-width:110px; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(r.cat)}</span>${bar(pct, pct < 60 ? "var(--primary)" : pct < 80 ? "var(--warning)" : "var(--success)")}<strong>${pct}%</strong><span style="color:var(--text-muted);">${r.ok}/${r.total}</span></div>`;
+        }).join("");
+      }
+      html += `<div style="font-size:13px; font-weight:600; margin:12px 0 6px;">SRS 未來 7 日到期</div>`;
+      html += `<div style="display:flex; gap:6px; align-items:flex-end;">` + forecast.map((f, i) =>
+        `<div style="flex:1; text-align:center; font-size:11px; color:var(--text-muted);"><div style="font-weight:700; color:var(--text); font-size:13px;">${f.n}</div><div style="height:${8 + Math.round((f.n / maxFc) * 36)}px; background:${i === 0 && f.n ? "var(--primary)" : "var(--accent-soft)"}; border-radius:4px 4px 0 0; margin:2px 0;"></div>${i === 0 ? "今日" : f.date.slice(5)}</div>`
+      ).join("") + `</div>`;
+      const tips = [];
+      if (catRows.length) tips.push(`最弱係「${catRows[0][0]}」（${catRows[0][1]} 題錯題），先重做錯題本清走佢。`);
+      if (forecast[0].n) tips.push(`今日有 ${forecast[0].n} 張 SRS 卡到期，複習咗先再學新嘢。`);
+      if (accRows.length && accRows[0].ok / accRows[0].total < 0.6) tips.push(`「${accRows[0].cat}」正確率得 ${Math.round((accRows[0].ok / accRows[0].total) * 100)}%，建議返去嗰個主題重溫再測。`);
+      if (tips.length) {
+        html += `<div style="font-size:13px; font-weight:600; margin:12px 0 6px;">建議下一步</div><ul style="margin:0 0 10px; padding-left:18px; font-size:13px;">` +
+          tips.map((t) => `<li>${esc(t)}</li>`).join("") + `</ul>`;
+      }
+      html += `<div style="display:flex; gap:8px; flex-wrap:wrap;">` +
+        (wrong.length ? `<button type="button" class="btn btn-primary" data-weak-action="wrong">重做錯題本（${wrong.length}）</button>` : "") +
+        (forecast[0].n ? `<button type="button" class="btn" data-weak-action="srs">今日複習（${forecast[0].n}）</button>` : "") +
+        `</div>`;
+    }
+    box.innerHTML = html;
+  }
+  document.getElementById("weakMapBody")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-weak-action]");
+    if (!btn) return;
+    if (btn.dataset.weakAction === "wrong") {
+      document.querySelector('.nav-btn[data-tab="quiz"]')?.click();
+      document.querySelector('#quizModeSwitch [data-qmode="wrong"]')?.click();
+    } else if (btn.dataset.weakAction === "srs") {
+      document.getElementById("progressSrsBtn")?.click();
+    }
+  });
 
   window.__nihongoSrs = {
     todayStr,
@@ -2729,6 +2838,10 @@
     const section = optBtn.closest("section");
     if (!section) return;
     const ok = choice === q.answer;
+    if (!section.dataset.statRecorded) {
+      section.dataset.statRecorded = "1";
+      recordAnswerStat(((bookReaderTopic && bookReaderTopic.title) || "教材"), ok);
+    }
     // 錯題本：教材課內測驗答錯自動收入 state.wrong（同小測驗錯題本共用，
     // 喺小測驗「錯題」模式重做，答啱自動移除）；答啱亦即時移除舊紀錄。
     try {
@@ -3480,6 +3593,7 @@
     const q = quizQuestions[quizIdx];
     const chosen = q.options[Number(btn.dataset.optIdx)];
     const isCorrect = chosen === q.answer;
+    recordAnswerStat(q.typeLabel, isCorrect);
 
     document.querySelectorAll("#quizOptions .quiz-opt").forEach((b) => {
       const val = q.options[Number(b.dataset.optIdx)];
@@ -3609,6 +3723,7 @@
     const wrongBadge = document.getElementById("wrongBadge");
     if (wrongBadge) wrongBadge.textContent = String((state.wrong || []).length);
     updateSrsBadges();
+    renderWeakMap();
 
     // Weighted overall progress across Kana (25%), Vocab (45%), Grammar (30%)
     const kanaRatio = (hiraCount + kataCount) / 92;
