@@ -1,51 +1,268 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-HK">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>日語高低重音與音調</title>
-<style>
-:root{color-scheme:light dark}
-body{font:17px/1.7 system-ui,-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;max-width:760px;margin:auto;padding:20px;color:#182032;background:#f6f7fb}
-section{background:#fff;border-radius:12px;padding:18px;margin:16px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-button,select{font:inherit;padding:8px}
-.example{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
-.pitch-display{font-size:1.4em}
-summary{cursor:pointer}
-a{color:#2563eb}
-.note{font-size:.9em;opacity:.8}
-@media (prefers-color-scheme:dark){
- body{color:#e8ebf4;background:#141824}
- section{background:#1e2436;box-shadow:none}
- a{color:#7aa7ff}
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="にほんごN5-N1" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>日語高低重音與音調｜にほんご ゼロから</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f0f2f8;
+      --text: #182032;
+      --text-muted: #5b657a;
+      --primary: #e11d48;
+      --primary-hover: #be123c;
+      --primary-soft: #ffe4e9;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --success: #059669;
+      --success-soft: #d1fae5;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+      --font-jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding-top: env(safe-area-inset-top);
+    }
+    .header-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+    .brand-badge {
+      width: 38px; height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #e11d48, #fb7185);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-jp);
+      font-weight: 700;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); margin: 0; }
+    .offline-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--success-soft); color: #065f46;
+    }
+    .offline-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+    .nav-bar { background: var(--surface); border-bottom: 1px solid var(--border); }
+    .nav-inner {
+      max-width: 1040px; margin: 0 auto; padding: 8px 12px;
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    }
+    .nav-inner::-webkit-scrollbar { display: none; }
+    .nav-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: inherit; font-size: 14px; font-weight: 600;
+      padding: 9px 14px; border-radius: var(--radius-sm);
+      cursor: pointer; white-space: nowrap; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: background 0.15s, color 0.15s; min-height: 40px;
+    }
+    .nav-btn:hover { background: var(--surface-soft); color: var(--text); }
+    .nav-btn.active { background: var(--primary-soft); color: var(--primary); }
+    .main-container { max-width: 1040px; width: 100%; margin: 0 auto; padding: 20px 16px 40px; flex: 1; }
+    .panel-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .panel-title { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+    .panel-desc { font-size: 14px; color: var(--text-muted); margin: 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+    .card p { margin: 0 0 10px; font-size: 15px; }
+    .card p:last-child { margin-bottom: 0; }
+    .segmented {
+      display: inline-flex; background: var(--surface-soft);
+      padding: 4px; border-radius: 12px; gap: 4px; flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      padding: 7px 14px; border-radius: 8px; cursor: pointer;
+      transition: all 0.15s; min-height: 36px;
+    }
+    .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+    .example {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      padding: 10px 12px; background: var(--surface-soft);
+      border-radius: var(--radius-sm); margin-bottom: 8px;
+    }
+    .example:last-child { margin-bottom: 0; }
+    .example-label { font-weight: 600; min-width: 110px; }
+    .pitch-display { font-family: var(--font-jp); font-size: 22px; color: var(--primary); }
+    details {
+      background: var(--surface-soft);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+    details:last-child { margin-bottom: 0; }
+    summary { cursor: pointer; font-weight: 600; }
+    details[open] summary { margin-bottom: 6px; }
+    .note { font-size: 13px; color: var(--text-muted); }
+    .note a { color: var(--accent); }
+    @media (max-width: 640px) {
+      .panel-title { font-size: 18px; }
+      .example-label { min-width: 90px; }
+    }
+  </style>
 </head>
 <body>
-<a href="index.html">← 返回主頁</a>
-<h1>日語高低重音與音調</h1>
-<p>東京式標準日語・N5–N1 共通基礎</p>
-<section><h2>1. 音拍與重音核</h2><p>日語以音拍計算節奏。きゃ 是一拍；ん、っ、長音各佔一拍。重音數字表示第幾拍後下降；0 表示沒有詞彙下降點（平板型）。N 拍理論上有 N+1 種型。未知重音唔可以填 0——0 係已知平板型，未知應留空。</p></section>
-<section><h2>2. 四大類型與三種標記</h2>
-<label>顯示方式 <select id="mode"><option value="number">數字</option><option value="line" selected>高低線</option><option value="color">顏色</option></select></label>
-<p>紅橙＝高，藍＝低；例子附助詞 が，方便分辨尾高與平板。詞彙分頁嘅詞卡可以用同一套顯示方式，喺篩選列揀「重音」模式。</p>
-<div id="examples"></div>
-<p>高低係相對音高，唔係大聲細聲。</p></section>
-<section><h2>3. 同音異義詞</h2><div id="pairs"></div><p>橋與端單獨讀時高低排列相同，接助詞先見到分別。語境亦有助理解。</p></section>
-<section><h2>4. 句子語調</h2><p>そうですか ↗ 可以表示確認；そうですか ↘ 可以表示接受資訊。箭嘴只係示意，實際語調受語境影響。單字重音唔等於整句語調，亦唔能夠單靠 H/L 合成自然語音。</p></section>
-<section><h2>5. 自我測驗</h2>
-<details><summary>平板型接 が 會唔會因詞彙重音下降？</summary>唔會；平板型冇詞彙下降點。</details>
-<details><summary>たまご [2] 第幾拍後下降？</summary>第二拍 ま 後下降。</details>
-<details><summary>きょう 有幾拍？</summary>兩拍：きょ、う。</details>
-<details><summary>橋 [2] 與端 [0] 點分？</summary>接 が 後，橋下降，端維持高音。</details>
-<details><summary>未知重音可唔可以填 0？</summary>唔可以；0 係已知平板型，未知應留空或 null。</details>
-</section>
-<p class="note">詞卡重音資料來源：<a href="https://github.com/mifunetoshiro/kanjium">Kanjium</a>（重音標示由 Uros O. 提供），CC BY-SA 4.0。覆蓋 N5–N1 詞彙約 72%（15,703／21,651，以詞形＋讀音完全吻合匹配）；多重音詞會逐項顯示，未有可靠資料嘅詞唔顯示，唔估、唔填 0。</p>
-<script src="js/pitch-accent.js"></script>
-<script>
-const groups={examples:[["桜","さくら",0,"平板型"],["枕","まくら",1,"頭高型"],["卵","たまご",2,"中高型"],["男","おとこ",3,"尾高型"]],pairs:[["箸","はし",1,"筷子"],["橋","はし",2,"橋樑"],["端","はし",0,"邊緣"]]};
-function draw(){for(const [id,items] of Object.entries(groups)){const el=document.getElementById(id);el.replaceChildren();for(const [word,kana,a,meaning] of items){const row=document.createElement("div");row.className="example";const label=document.createElement("span");label.textContent=word+"・"+meaning;row.append(label,PitchAccent.render(kana,a,document.getElementById("mode").value,true));el.append(row);}}}
-document.getElementById("mode").addEventListener("change",draw);draw();
-</script>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html">
+        <div class="brand-badge">あ</div>
+        <div>
+          <p class="brand-title">にほんご ゼロから</p>
+          <p class="brand-sub">N5–N1 完整日文・任何裝置離線學習</p>
+        </div>
+      </a>
+      <span class="offline-pill" title="離線就緒"><span class="offline-dot"></span>離線就緒</span>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="主導航">
+    <div class="nav-inner">
+      <a class="nav-btn" href="index.html">五十音圖</a>
+      <a class="nav-btn" href="index.html">N5–N1 詞彙</a>
+      <a class="nav-btn" href="index.html">N5–N1 文法</a>
+      <a class="nav-btn" href="index.html">動詞變化</a>
+      <a class="nav-btn" href="index.html">漢字</a>
+      <a class="nav-btn" href="index.html">教材冊</a>
+      <a class="nav-btn" href="index.html">閃卡練習</a>
+      <a class="nav-btn" href="index.html">小測驗</a>
+      <a class="nav-btn active" href="pitch-accent.html" aria-current="page">高低重音</a>
+      <a class="nav-btn" href="index.html">進度與離線設定</a>
+    </div>
+  </nav>
+
+  <main class="main-container">
+    <div class="panel-header">
+      <div>
+        <h1 class="panel-title">日語高低重音與音調</h1>
+        <p class="panel-desc">東京式標準日語・N5–N1 共通基礎。詞彙分頁嘅詞卡附重音標示，可喺篩選列揀顯示方式。</p>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>1. 音拍與重音核</h2>
+      <p>日語以音拍計算節奏。きゃ 是一拍；ん、っ、長音各佔一拍。重音數字表示第幾拍後下降；0 表示沒有詞彙下降點（平板型）。N 拍理論上有 N+1 種型。</p>
+      <p>未知重音唔可以填 0——0 係已知平板型，未知應留空。</p>
+    </section>
+
+    <section class="card">
+      <h2>2. 四大類型與三種標記</h2>
+      <div class="segmented" id="modeSwitch" role="group" aria-label="顯示方式">
+        <button type="button" class="seg-btn active" data-mode="line">高低線</button>
+        <button type="button" class="seg-btn" data-mode="number">數字</button>
+        <button type="button" class="seg-btn" data-mode="color">顏色</button>
+      </div>
+      <p>紅橙＝高，藍＝低；例子附助詞 が，方便分辨尾高與平板。高低係相對音高，唔係大聲細聲。</p>
+      <div id="examples"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. 同音異義詞</h2>
+      <div id="pairs"></div>
+      <p style="margin-top:10px;">橋與端單獨讀時高低排列相同，接助詞先見到分別。語境亦有助理解。</p>
+    </section>
+
+    <section class="card">
+      <h2>4. 句子語調</h2>
+      <p>そうですか ↗ 可以表示確認；そうですか ↘ 可以表示接受資訊。箭嘴只係示意，實際語調受語境影響。單字重音唔等於整句語調，亦唔能夠單靠 H/L 合成自然語音。</p>
+    </section>
+
+    <section class="card">
+      <h2>5. 自我測驗</h2>
+      <details><summary>平板型接 が 會唔會因詞彙重音下降？</summary>唔會；平板型冇詞彙下降點。</details>
+      <details><summary>たまご [2] 第幾拍後下降？</summary>第二拍 ま 後下降。</details>
+      <details><summary>きょう 有幾拍？</summary>兩拍：きょ、う。</details>
+      <details><summary>橋 [2] 與端 [0] 點分？</summary>接 が 後，橋下降，端維持高音。</details>
+      <details><summary>未知重音可唔可以填 0？</summary>唔可以；0 係已知平板型，未知應留空或 null。</details>
+    </section>
+
+    <p class="note">詞卡重音資料來源：<a href="https://github.com/mifunetoshiro/kanjium">Kanjium</a>（重音標示由 Uros O. 提供），CC BY-SA 4.0。覆蓋 N5–N1 詞彙約 72%（15,703／21,651，以詞形＋讀音完全吻合匹配）；多重音詞逐項顯示，未有可靠資料嘅詞唔顯示，唔估、唔填 0。</p>
+  </main>
+
+  <script src="js/pitch-accent.js"></script>
+  <script>
+    const groups = {
+      examples: [["桜", "さくら", 0, "平板型"], ["枕", "まくら", 1, "頭高型"], ["卵", "たまご", 2, "中高型"], ["男", "おとこ", 3, "尾高型"]],
+      pairs: [["箸", "はし", 1, "筷子"], ["橋", "はし", 2, "橋樑"], ["端", "はし", 0, "邊緣"]]
+    };
+    let mode = "line";
+    function draw() {
+      for (const [id, items] of Object.entries(groups)) {
+        const el = document.getElementById(id);
+        el.replaceChildren();
+        for (const [word, kana, a, meaning] of items) {
+          const row = document.createElement("div");
+          row.className = "example";
+          const label = document.createElement("span");
+          label.className = "example-label";
+          label.textContent = word + "・" + meaning;
+          row.append(label, PitchAccent.render(kana, a, mode, true));
+          el.append(row);
+        }
+      }
+    }
+    document.getElementById("modeSwitch").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg-btn");
+      if (!btn) return;
+      mode = btn.dataset.mode;
+      document.querySelectorAll("#modeSwitch .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      draw();
+    });
+    draw();
+  </script>
 </body>
 </html>
