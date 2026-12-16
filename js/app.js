@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.2.5";
+  const APP_VER = "v3.2.6";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.16";
@@ -232,6 +232,11 @@
         if (slot) slot.n += 1;
       }
     });
+    // Today's bar/button use the actual daily queue (due reviews + new cards
+    // capped at srsNewLimit), matching the SRS card's 今日複習（N）.
+    const queueInfo = buildSrsDailyQueue();
+    const overflowNew = Math.max(0, queueInfo.totalNew - queueInfo.newCount);
+    forecast[0].n = queueInfo.queue.length;
     const maxCat = catRows.length ? catRows[0][1] : 0;
     const maxFc = Math.max(1, ...forecast.map((f) => f.n));
     const bar = (pct, color) =>
@@ -257,6 +262,7 @@
       html += `<div style="display:flex; gap:6px; align-items:flex-end;">` + forecast.map((f, i) =>
         `<div style="flex:1; text-align:center; font-size:11px; color:var(--text-muted);"><div style="font-weight:700; color:var(--text); font-size:13px;">${f.n}</div><div style="height:${8 + Math.round((f.n / maxFc) * 36)}px; background:${i === 0 && f.n ? "var(--primary)" : "var(--accent-soft)"}; border-radius:4px 4px 0 0; margin:2px 0;"></div>${i === 0 ? "今日" : f.date.slice(5)}</div>`
       ).join("") + `</div>`;
+      if (overflowNew) html += `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">另有 ${overflowNew} 張新卡超出每日上限，明日排入。</div>`;
       const tips = [];
       if (catRows.length) tips.push(`最弱係「${catRows[0][0]}」（${catRows[0][1]} 題錯題），先重做錯題本清走佢。`);
       if (forecast[0].n) tips.push(`今日有 ${forecast[0].n} 張 SRS 卡到期，複習咗先再學新嘢。`);
