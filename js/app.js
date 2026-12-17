@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.10.2";
+  const APP_VER = "v3.10.3";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.17";
@@ -5397,6 +5397,7 @@
     navigator.serviceWorker
       .register("./sw.js")
       .then((reg) => {
+        reg.update().catch(() => {});
         if (reg.waiting) showUpdatePrompt(reg.waiting);
         reg.addEventListener("updatefound", () => {
           const nw = reg.installing;

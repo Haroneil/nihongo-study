@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.10.2";
+const APP_VERSION = "v3.10.3";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -51,6 +51,7 @@ const DATA_ASSETS = [
 ];
 
 self.addEventListener("install", (e) => {
+  self.skipWaiting();
   e.waitUntil(
     Promise.all([
       caches.open(CACHE_CORE).then((cache) =>
