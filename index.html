@@ -1210,6 +1210,19 @@
     .br-table th, .br-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
     .br-table thead th { background: var(--surface-soft); font-weight: 700; }
     .br-table tbody th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; }
+    .level-drawer-backdrop { position: fixed; inset: 0; background: rgba(24,32,50,.45); z-index: 90; }
+    .level-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 340px); background: var(--surface); z-index: 91; transform: translateX(-105%); transition: transform .25s ease; display: flex; flex-direction: column; box-shadow: 4px 0 24px rgba(0,0,0,.18); }
+    .level-drawer.open { transform: none; }
+    .level-drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; font-size: 16px; }
+    .level-drawer-levels { display: flex; gap: 8px; padding: 6px 16px 12px; }
+    .level-drawer-levels button { flex: 1; padding: 9px 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); font-weight: 700; cursor: pointer; color: var(--text); }
+    .level-drawer-levels button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .level-drawer-body { overflow-y: auto; padding: 0 16px 24px; }
+    .level-drawer-body h4 { margin: 16px 0 8px; font-size: 14px; color: var(--text-muted); }
+    .level-drawer-item { display: block; width: 100%; text-align: left; padding: 10px 12px; margin: 0 0 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; color: var(--text); font-size: 14px; }
+    .level-drawer-item small { color: var(--text-muted); }
+    .level-drawer-lesson { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; background: none; cursor: pointer; color: var(--text); font-size: 13.5px; border-radius: 8px; }
+    .level-drawer-lesson:hover { background: var(--surface-soft); }
 .verb-form em { display: block; font-size: 11px; color: var(--text-muted); font-style: normal; }
     .verb-form .verb-ex { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); font-family: var(--font-jp); font-size: 13px; color: var(--text); }
     .verb-examples { margin-top: 14px; }
@@ -1816,6 +1829,7 @@
 <body>
   <header class="app-header">
     <div class="header-inner">
+      <button class="install-header-btn" id="openLevelDrawerBtn" type="button" aria-label="級別選單" style="font-size:18px;">☰</button>
       <div class="brand">
         <div class="brand-badge">あ</div>
         <div>
@@ -1832,6 +1846,12 @@
     </div>
   </header>
 
+  <div class="level-drawer-backdrop" id="levelDrawerBackdrop" hidden></div>
+  <aside class="level-drawer" id="levelDrawer" aria-label="級別選單">
+    <div class="level-drawer-head"><strong>選級別</strong><button type="button" class="install-header-btn" id="closeLevelDrawerBtn">✕</button></div>
+    <div class="level-drawer-levels" id="levelDrawerLevels"></div>
+    <div class="level-drawer-body" id="levelDrawerBody"></div>
+  </aside>
   <nav class="nav-bar" aria-label="主導航">
     <div class="nav-inner" id="navTabs">
       <button class="nav-btn active" data-tab="kana">五十音圖</button>

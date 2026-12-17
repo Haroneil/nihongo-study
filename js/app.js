@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.9.0";
+  const APP_VER = "v3.10.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.17";
@@ -5346,6 +5346,65 @@
     const h = parseBookHash();
     if (h.topic) openBookInApp(h.topic, h.lesson);
     else if (bookReaderOpen) closeBookReader(false);
+  });
+
+
+  // ---- Level drawer: pick a level, everything for that level in one menu ----
+  const LEVEL_COUNTS = { N5: [2000, 80, 1968], N4: [2001, 110, 2885], N3: [3550, 145, 853], N2: [6050, 193, 915], N1: [8050, 152, 671] };
+  let drawerLevel = "N5";
+  const drawerEl = document.getElementById("levelDrawer");
+  const drawerBackdrop = document.getElementById("levelDrawerBackdrop");
+  function closeLevelDrawer() { drawerEl?.classList.remove("open"); if (drawerBackdrop) drawerBackdrop.hidden = true; }
+  async function renderLevelDrawer() {
+    const lvBox = document.getElementById("levelDrawerLevels");
+    const body = document.getElementById("levelDrawerBody");
+    if (!lvBox || !body) return;
+    lvBox.innerHTML = LEVELS.map((lv) => `<button type="button" data-dlevel="${lv}" class="${lv === drawerLevel ? "active" : ""}">${lv}</button>`).join("");
+    const [nv, ng, ne] = LEVEL_COUNTS[drawerLevel];
+    body.innerHTML = `<h4>${drawerLevel} 全部內容</h4>` +
+      `<button type="button" class="level-drawer-item" data-dact="vocab"><strong>詞彙</strong> <small>${nv.toLocaleString()} 個詞</small></button>` +
+      `<button type="button" class="level-drawer-item" data-dact="grammar"><strong>文法</strong> <small>${ng} 個文法點</small></button>` +
+      `<button type="button" class="level-drawer-item" data-dact="quiz"><strong>練習與模擬試</strong> <small>${ne.toLocaleString()} 題練習＋JLPT ${drawerLevel} 模擬試</small></button>` +
+      `<h4>文法詳解 ${drawerLevel} 全部課文</h4><div id="drawerLessons"><small>載入中…</small></div>` +
+      `<h4>${drawerLevel} 教材冊</h4><div id="drawerBooks"><small>載入中…</small></div>`;
+    try {
+      const book = await fetchJSON(`./topics/grammar-detail-${drawerLevel.toLowerCase()}.json`);
+      const lessons = (book && book.lessons) || [];
+      const box = document.getElementById("drawerLessons");
+      if (box) box.innerHTML = lessons.map((l, i) => `<button type="button" class="level-drawer-lesson" data-dlesson="${esc(l.id)}">${String(i + 1).padStart(2, "0")}　${esc(l.title)}</button>`).join("");
+    } catch (e) {}
+    try {
+      const cat = await fetchJSON("./topics/catalog.json");
+      const books = (cat || []).filter((b) => (b.levels || "").includes(drawerLevel));
+      const box = document.getElementById("drawerBooks");
+      if (box) box.innerHTML = books.map((b) => `<button type="button" class="level-drawer-item" data-dbook="${esc(b.id)}">${esc(b.title)} <small>${esc(b.levels || "")} · ${b.count || ""} 課</small></button>`).join("") || "<small>冇</small>";
+    } catch (e) {}
+  }
+  document.getElementById("openLevelDrawerBtn")?.addEventListener("click", () => {
+    drawerEl?.classList.add("open"); if (drawerBackdrop) drawerBackdrop.hidden = false; renderLevelDrawer();
+  });
+  document.getElementById("closeLevelDrawerBtn")?.addEventListener("click", closeLevelDrawer);
+  drawerBackdrop?.addEventListener("click", closeLevelDrawer);
+  document.getElementById("levelDrawerLevels")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-dlevel]"); if (!b) return; drawerLevel = b.dataset.dlevel; renderLevelDrawer();
+  });
+  document.getElementById("levelDrawerBody")?.addEventListener("click", (e) => {
+    const lesson = e.target.closest("[data-dlesson]");
+    if (lesson) { closeLevelDrawer(); openBookInApp(`grammar-detail-${drawerLevel.toLowerCase()}`, lesson.dataset.dlesson); return; }
+    const book = e.target.closest("[data-dbook]");
+    if (book) { closeLevelDrawer(); openBookInApp(book.dataset.dbook, null); return; }
+    const act = e.target.closest("[data-dact]");
+    if (!act) return;
+    closeLevelDrawer();
+    if (act.dataset.dact === "vocab") {
+      switchToTab("vocab", true);
+      document.querySelector(`#vocabLevels [data-level="${drawerLevel}"]`)?.click();
+    } else if (act.dataset.dact === "grammar") {
+      switchToTab("grammar", true);
+      document.querySelector(`#grammarLevels [data-glevel="${drawerLevel}"]`)?.click();
+    } else if (act.dataset.dact === "quiz") {
+      switchToTab("quiz", true);
+    }
   });
 
   // ---- Initial Boot ----
