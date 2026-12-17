@@ -1086,6 +1086,51 @@
   "levels": "N3–N1",
   "count": 20,
   "url": "keigo-professional.json",
-  "bytes": 77445
+  "bytes": 108758
+ },
+ {
+  "id": "grammar-detail-n5",
+  "title": "文法詳解 N5｜接続・用法・辨析",
+  "group": "文法與組句",
+  "levels": "N5",
+  "count": 80,
+  "url": "grammar-detail-n5.json",
+  "bytes": 377941
+ },
+ {
+  "id": "grammar-detail-n4",
+  "title": "文法詳解 N4｜接続・用法・辨析",
+  "group": "文法與組句",
+  "levels": "N4",
+  "count": 110,
+  "url": "grammar-detail-n4.json",
+  "bytes": 465066
+ },
+ {
+  "id": "grammar-detail-n3",
+  "title": "文法詳解 N3｜接続・用法・辨析",
+  "group": "文法與組句",
+  "levels": "N3",
+  "count": 145,
+  "url": "grammar-detail-n3.json",
+  "bytes": 490648
+ },
+ {
+  "id": "grammar-detail-n2",
+  "title": "文法詳解 N2｜接続・用法・辨析",
+  "group": "文法與組句",
+  "levels": "N2",
+  "count": 193,
+  "url": "grammar-detail-n2.json",
+  "bytes": 673190
+ },
+ {
+  "id": "grammar-detail-n1",
+  "title": "文法詳解 N1｜接続・用法・辨析",
+  "group": "文法與組句",
+  "levels": "N1",
+  "count": 152,
+  "url": "grammar-detail-n1.json",
+  "bytes": 637922
  }
 ]
