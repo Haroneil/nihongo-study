@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.10.3";
+  const APP_VER = "v3.10.4";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.17";
@@ -324,18 +324,42 @@
   // conjugated form (買ってきます for 〜てくる) is easy to spot.
   function patternCores(pattern) {
     const cores = new Set();
-    String(pattern || "").split(/[／/]/).forEach((part) => {
-      let c = part.replace(/[〜~～・\s]/g, "").replace(/（[^）]*）/g, "");
-      if (c.includes("＋")) c = c.split("＋").pop();
-      c = c.replace(/^(動詞|名詞|形容詞|副詞|疑問詞|時間|場所|普通形|辞書形|ない形|た形|て形|ます形|意向形|可能形|受身形|使役形|条件形|命令形|禁止形)/, "");
-      if (c.length < 2) return;
+    const addCore = (c) => {
+      if (!c) return;
       cores.add(c);
       if (c.endsWith("ます")) { cores.add(c.slice(0, -2) + "まし"); cores.add(c.slice(0, -2)); }
+      if (c.endsWith("くる")) { const stem = c.slice(0, -2); ["きます", "きました", "きた", "こない", "きて"].forEach((suf) => cores.add(stem + suf)); }
+      if (c.endsWith("する")) { const stem = c.slice(0, -2); ["します", "しました", "した", "しない", "して"].forEach((suf) => cores.add(stem + suf)); }
       if (c.endsWith("る")) { const stem = c.slice(0, -1); ["た", "て", "ない", "ます", "ました", "ません", "れば", "よう"].forEach((suf) => cores.add(stem + suf)); cores.add(stem); }
-      if (c.endsWith("い")) { const stem = c.slice(0, -1); ["かった", "くない", "くて", "ければ"].forEach((suf) => cores.add(stem + suf)); }
+      if (c.endsWith("い")) { const stem = c.slice(0, -1); ["かった", "くない", "くて", "ければ", "くなかった"].forEach((suf) => cores.add(stem + suf)); }
+      if (c.endsWith("ない")) { const stem = c.slice(0, -2); ["ありません", "なかった", "なくて", "ないで"].forEach((suf) => cores.add(stem + suf)); }
+      if (c.endsWith("だ")) { const stem = c.slice(0, -1); ["です", "でした", "ではない", "じゃありません"].forEach((suf) => cores.add(stem + suf)); }
+      if (c.endsWith("いく")) { const stem = c.slice(0, -2); ["いきます", "いきました", "いった", "いかない"].forEach((suf) => cores.add(stem + suf)); }
       if (c.length >= 3) cores.add(c.slice(0, -1));
+    };
+    (String(pattern || "").includes("〜") || String(pattern || "").includes("~") ? String(pattern || "").split(/／|\/| vs /) : String(pattern || "").split(/／|\/|・| vs /)).forEach((part) => {
+      // cores inside parentheses, e.g. い形容詞否定（〜くない）
+      for (const m of part.matchAll(/（([^）]*)）/g)) {
+        m[1].split(/[・、]/).forEach((x) => {
+          let c = x.replace(/[〜~～・\s]/g, "");
+          if (c.includes("＋")) c = c.split("＋").pop();
+          if (/[ぁ-んァ-ヶ一-龯]/.test(c) && c.length >= 2) addCore(c);
+        });
+      }
+      let c = part.replace(/[〜~～・\s]/g, "").replace(/（[^）]*）/g, "");
+      // two-part patterns 〜から〜まで / 〜たり〜たりする: each piece is a core
+      part.split(/[〜~～]/).forEach((piece) => {
+        let pc = piece.replace(/[・\s]/g, "").replace(/（[^）]*）/g, "");
+        if (pc.includes("＋")) pc = pc.split("＋").pop();
+        pc = pc.replace(/^(動詞|名詞|形容詞|副詞|疑問詞|時間|場所|普通形|辞書形|ない形|た形|て形|ます形|意向形|可能形|受身形|使役形|条件形|命令形|禁止形|い形容詞|な形容詞|A|B|vs)/, "");
+        if (pc.length >= 2 && /[ぁ-んァ-ヶ]/.test(pc)) addCore(pc);
+      });
+      if (c.includes("＋")) c = c.split("＋").pop();
+      c = c.replace(/^(動詞|名詞|形容詞|副詞|疑問詞|時間|場所|普通形|辞書形|ない形|た形|て形|ます形|意向形|可能形|受身形|使役形|条件形|命令形|禁止形|い形容詞|な形容詞)/, "");
+      if (c.length >= 2) addCore(c);
+      else if (c.length === 1 && /[ぁ-ん]/.test(c)) cores.add(c); // particle-only patterns 〜も 〜を 〜で
     });
-    return [...cores].filter((c) => c.length >= 2).sort((a, b) => b.length - a.length);
+    return [...cores].filter((c) => c.length >= 1).sort((a, b) => b.length - a.length);
   }
   function renderRubyHighlight(jp, pattern) {
     const cores = patternCores(pattern);
@@ -370,8 +394,8 @@
 
   // Beginner note: why the pattern looks different inside examples.
   function patternFormNote(pattern) {
-    const cores = patternCores(pattern);
-    const core = cores[0] || "";
+    let core = String(pattern || "").split(/[／/]/)[0].replace(/[〜~～・\s]/g, "").replace(/（[^）]*）/g, "");
+    if (core.includes("＋")) core = core.split("＋").pop();
     const rules = [
       [/くる$/, "句尾嘅「くる」係動詞，要跟時態同禮貌程度變形：きます（禮貌・現在）、きました／きた（過去）、こない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
       [/いく$/, "句尾嘅「いく」係動詞，要跟時態同禮貌程度變形：いきます（禮貌・現在）、いきました／いった（過去）、いかない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
