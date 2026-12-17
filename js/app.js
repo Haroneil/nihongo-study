@@ -2,10 +2,10 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.8.0";
+  const APP_VER = "v3.8.1";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.16";
+  const APP_VERSION = "2026.12.17";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -4910,7 +4910,7 @@
     {
       id: "core-data",
       title: "核心詞彙、文法、動詞、漢字與練習題",
-      desc: "約 6.9 MB · 涵蓋 14,965 詞彙、466 句型、32 深化專題、1,333 動詞、293 漢字及 6,692 練習題",
+      desc: "約 6.9 MB · 涵蓋 21,651 詞彙、680 文法、92 深化專題、1,333 動詞、2,215 漢字及 7,292 練習題",
       cacheName: "nihongo-data-" + APP_VER,
       getUrls: async () => CORE_DATA_FILES
     },
