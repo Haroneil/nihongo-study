@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.8.1";
+  const APP_VER = "v3.9.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.17";
@@ -2846,6 +2846,12 @@
         const cls = bookReaderNoteClass(note);
         html += cls ? `<p class="${cls}">${esc(note)}</p>` : `<p>${esc(note)}</p>`;
       });
+      if (block.table && Array.isArray(block.table.rows) && block.table.rows.length) {
+        const head = block.table.head || [];
+        html += `<div class="br-table-wrap"><table class="br-table">`;
+        if (head.length) html += `<thead><tr>${head.map((h) => `<th>${renderRuby(h)}</th>`).join("")}</tr></thead>`;
+        html += `<tbody>${block.table.rows.map((r) => `<tr>${(r || []).map((c, ci) => ci === 0 ? `<th>${renderRuby(c)}</th>` : `<td>${renderRuby(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      }
       const isDialogue = /對話/.test(block.title || "") && (block.examples || []).some((r) => r.label);
       if (isDialogue) {
         ensureDialogueStyles();

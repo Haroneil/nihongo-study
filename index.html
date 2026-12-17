@@ -1205,7 +1205,12 @@
     .verb-form { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; background: var(--surface); font-family: inherit; text-align: left; }
     .verb-form span { display: block; font-size: 11px; color: var(--text-muted); }
     .verb-form b { font-family: var(--font-jp); font-size: 16px; }
-    .verb-form em { display: block; font-size: 11px; color: var(--text-muted); font-style: normal; }
+        .br-table-wrap { overflow-x: auto; margin: 10px 0; }
+    .br-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    .br-table th, .br-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    .br-table thead th { background: var(--surface-soft); font-weight: 700; }
+    .br-table tbody th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; }
+.verb-form em { display: block; font-size: 11px; color: var(--text-muted); font-style: normal; }
     .verb-form .verb-ex { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); font-family: var(--font-jp); font-size: 13px; color: var(--text); }
     .verb-examples { margin-top: 14px; }
     .verb-examples h3 { font-size: 15px; margin: 0 0 8px; }
