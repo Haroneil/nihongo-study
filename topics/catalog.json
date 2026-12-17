@@ -1086,7 +1086,7 @@
   "levels": "N3–N1",
   "count": 20,
   "url": "keigo-professional.json",
-  "bytes": 108758
+  "bytes": 146767
  },
  {
   "id": "grammar-detail-n5",
@@ -1095,7 +1095,7 @@
   "levels": "N5",
   "count": 80,
   "url": "grammar-detail-n5.json",
-  "bytes": 377941
+  "bytes": 446200
  },
  {
   "id": "grammar-detail-n4",
@@ -1104,7 +1104,7 @@
   "levels": "N4",
   "count": 110,
   "url": "grammar-detail-n4.json",
-  "bytes": 465066
+  "bytes": 539529
  },
  {
   "id": "grammar-detail-n3",
@@ -1113,7 +1113,7 @@
   "levels": "N3",
   "count": 145,
   "url": "grammar-detail-n3.json",
-  "bytes": 490648
+  "bytes": 577704
  },
  {
   "id": "grammar-detail-n2",
@@ -1122,7 +1122,7 @@
   "levels": "N2",
   "count": 193,
   "url": "grammar-detail-n2.json",
-  "bytes": 673190
+  "bytes": 811788
  },
  {
   "id": "grammar-detail-n1",
@@ -1131,6 +1131,6 @@
   "levels": "N1",
   "count": 152,
   "url": "grammar-detail-n1.json",
-  "bytes": 637922
+  "bytes": 989190
  }
 ]
