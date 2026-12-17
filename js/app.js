@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.10.1";
+  const APP_VER = "v3.10.2";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.17";
@@ -366,6 +366,30 @@
     }
     if (inMark) out += `</mark>`;
     return out;
+  }
+
+  // Beginner note: why the pattern looks different inside examples.
+  function patternFormNote(pattern) {
+    const cores = patternCores(pattern);
+    const core = cores[0] || "";
+    const rules = [
+      [/くる$/, "句尾嘅「くる」係動詞，要跟時態同禮貌程度變形：きます（禮貌・現在）、きました／きた（過去）、こない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/いく$/, "句尾嘅「いく」係動詞，要跟時態同禮貌程度變形：いきます（禮貌・現在）、いきました／いった（過去）、いかない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/いる$/, "句尾嘅「いる」要跟時態變形：います（禮貌）、いました／いた（過去）、いない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/ある$/, "句尾嘅「ある」要跟時態變形：あります（禮貌）、ありました／あった（過去）、ない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/する$/, "句尾嘅「する」要跟時態變形：します（禮貌）、しました／した（過去）、しない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/ます$/, "句尾「ます」係禮貌形，過去式變「ました」、否定變「ません」、過去否定「ませんでした」。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/です$/, "句尾「です」係禮貌形，過去式變「でした」、否定變「ではありません／じゃありません」。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/たい$/, "「たい」跟い形容詞一樣變形：たかった（過去・當時想）、たくない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/ない$/, "「ない」跟い形容詞一樣變形：なかった（過去否定）、なくて／ないで（連接）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/れる$|られる$/, "被動／可能形會再變時態：れます（禮貌）、れました／れた（過去）、れない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/せる$|させる$/, "使役形會再變時態：せます（禮貌）、せました／せた（過去）、せない（否定）。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/だ$/, "句尾「だ」係普通體，禮貌形變「です」、過去變「だった」、否定變「ではない」。例子入面見到呢啲形，全部都係同一個句形。"],
+      [/る$/, "句尾係動詞形，要跟時態同禮貌程度變：ます（禮貌）、ました／た（過去）、ない（否定）。例子入面 highlight 嗰部分就係變咗形嘅句形。"],
+      [/い$/, "句尾跟い形容詞一樣變形：かった（過去）、くない（否定）、くて（連接）。例子入面 highlight 嗰部分就係變咗形嘅句形。"]
+    ];
+    for (const [re, note] of rules) if (re.test(core)) return note;
+    return "";
   }
   function stripRuby(input) {
     return String(input == null ? "" : input).replace(/\[[^\]]*\]/g, "");
@@ -1113,6 +1137,7 @@
               <div style="font-weight:700; font-size:15px;">${esc(g.meaning)}</div>
               ${g.exp ? `<div class="grammar-exp">${esc(g.exp)}</div>` : ""}
               ${mistHtml}
+              ${patternFormNote(g.pattern) ? `<div class="grammar-formnote">💡 點解例子入面個樣唔同？${esc(patternFormNote(g.pattern))}</div>` : ""}
               ${exHtml}
             </div>
             <div class="vocab-actions">
