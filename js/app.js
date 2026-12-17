@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.10.0";
+  const APP_VER = "v3.10.1";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.17";
@@ -319,6 +319,54 @@
     return out;
   }
 
+
+  // Highlight the grammar pattern inside its example sentences, so the
+  // conjugated form (買ってきます for 〜てくる) is easy to spot.
+  function patternCores(pattern) {
+    const cores = new Set();
+    String(pattern || "").split(/[／/]/).forEach((part) => {
+      let c = part.replace(/[〜~～・\s]/g, "").replace(/（[^）]*）/g, "");
+      if (c.includes("＋")) c = c.split("＋").pop();
+      c = c.replace(/^(動詞|名詞|形容詞|副詞|疑問詞|時間|場所|普通形|辞書形|ない形|た形|て形|ます形|意向形|可能形|受身形|使役形|条件形|命令形|禁止形)/, "");
+      if (c.length < 2) return;
+      cores.add(c);
+      if (c.endsWith("ます")) { cores.add(c.slice(0, -2) + "まし"); cores.add(c.slice(0, -2)); }
+      if (c.endsWith("る")) { const stem = c.slice(0, -1); ["た", "て", "ない", "ます", "ました", "ません", "れば", "よう"].forEach((suf) => cores.add(stem + suf)); cores.add(stem); }
+      if (c.endsWith("い")) { const stem = c.slice(0, -1); ["かった", "くない", "くて", "ければ"].forEach((suf) => cores.add(stem + suf)); }
+      if (c.length >= 3) cores.add(c.slice(0, -1));
+    });
+    return [...cores].filter((c) => c.length >= 2).sort((a, b) => b.length - a.length);
+  }
+  function renderRubyHighlight(jp, pattern) {
+    const cores = patternCores(pattern);
+    if (!cores.length) return renderRuby(jp);
+    // tokenise into ruby units / single chars, match on plain text
+    const tokens = [];
+    let last = 0;
+    for (const m of String(jp).matchAll(RUBY_RE)) {
+      for (const ch of String(jp).slice(last, m.index)) tokens.push({ plain: ch, html: esc(ch) });
+      tokens.push({ plain: m[1], html: `<ruby>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>` });
+      last = m.index + m[0].length;
+    }
+    for (const ch of String(jp).slice(last)) tokens.push({ plain: ch, html: esc(ch) });
+    const plain = tokens.map((t) => t.plain).join("");
+    let best = null;
+    for (const core of cores) {
+      const idx = plain.indexOf(core);
+      if (idx >= 0) { best = { idx, len: core.length }; break; }
+    }
+    if (!best) return renderRuby(jp);
+    let pos = 0, out = "", inMark = false;
+    for (const t of tokens) {
+      const start = pos, end = pos + t.plain.length;
+      const hit = end > best.idx && start < best.idx + best.len;
+      if (hit && !inMark) { out += `<mark class="pat-hl">`; inMark = true; }
+      if (!hit && inMark) { out += `</mark>`; inMark = false; }
+      out += t.html; pos = end;
+    }
+    if (inMark) out += `</mark>`;
+    return out;
+  }
   function stripRuby(input) {
     return String(input == null ? "" : input).replace(/\[[^\]]*\]/g, "");
   }
@@ -1043,7 +1091,7 @@
           .map(
             (ex) => `
             <div class="grammar-example">
-              <div class="grammar-ex-jp">${renderRuby(ex.jp)} <button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex.jp))}" title="朗讀例句">🔊</button></div>
+              <div class="grammar-ex-jp">${renderRubyHighlight(ex.jp, g.pattern)} <button type="button" class="ex-speak" data-speak="${esc(stripRuby(ex.jp))}" title="朗讀例句">🔊</button></div>
               ${ex.romaji ? `<div style="color:var(--text-muted); font-size:12px;">${esc(ex.romaji)}</div>` : ""}
               <div>${esc(ex.zh)}</div>
             </div>`
