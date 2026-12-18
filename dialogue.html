@@ -409,21 +409,24 @@
     }
     loadLong().catch(() => {});
 
-    let longPackPromise = null, longAudioEl = null, longPlayToken = 0;
-    async function longPack() {
-      if (!longPackPromise) longPackPromise = Promise.all(["audio/long-dialogue.json", "audio/long-dialogue2.json", "audio/long-dialogue3.json", "audio/long-dialogue4.json", "audio/long-dialogue5.json", "audio/long-dialogue6.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }))).then((parts) => Object.assign({}, ...parts));
-      return longPackPromise;
+    const longPackPromises = {};
+    let longAudioEl = null, longPlayToken = 0;
+    const LONG_PACK_FILE = { cafe: "audio/long-dialogue.json", station: "audio/long-dialogue2.json", hotel: "audio/long-dialogue3.json", clinic: "audio/long-dialogue4.json", shop: "audio/long-dialogue5.json", phone: "audio/long-dialogue6.json" };
+    async function longPack(id) {
+      const url = LONG_PACK_FILE[id];
+      if (!longPackPromises[id]) longPackPromises[id] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      return longPackPromises[id];
     }
     async function playLong(id, lv, i) {
       longPlayToken++;
       try {
-        const pack = await longPack();
+        const pack = await longPack(id);
         const b64 = pack[`long-${id}-${lv.toLowerCase()}-${i}`];
         if (!b64) return;
         if (longAudioEl) { longAudioEl.pause(); longAudioEl.currentTime = 0; }
         longAudioEl = new Audio("data:audio/mpeg;base64," + b64);
         await longAudioEl.play();
-      } catch (e) { longPackPromise = null; }
+      } catch (e) { delete longPackPromises[id]; }
     }
     async function playLongAll() {
       const token = ++longPlayToken;
@@ -431,7 +434,7 @@
       const n = longCurrent.levels[lv].turns.length;
       for (let i = 0; i < n; i++) {
         if (token !== longPlayToken) return;
-        const pack = await longPack().catch(() => null);
+        const pack = await longPack(id).catch(() => null);
         if (!pack || token !== longPlayToken) return;
         const b64 = pack[`long-${id}-${lv.toLowerCase()}-${i}`];
         if (!b64) continue;
