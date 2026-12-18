@@ -381,13 +381,19 @@
       const seg = longCurrent.levels[longLevel];
       const log = document.getElementById("longLog");
       log.innerHTML = "";
-      for (const t of seg.turns) {
+      seg.turns.forEach((t, i) => {
         const me = t.who === "me";
         const row = document.createElement("div");
         row.className = "bubble-row" + (me ? " me" : "");
-        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你" : (longCurrent.npc || "對方"))}</div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
+        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你（Kisumi）" : (longCurrent.npc || "對方") + "（Asa）")} <button type="button" class="seg-btn long-play" data-i="${i}" style="padding:2px 10px; border-radius:999px; background:var(--surface-soft);">▶ 播</button></div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
         log.append(row);
-      }
+      });
+      log.querySelectorAll(".long-play").forEach((b) => b.addEventListener("click", () => playLong(longCurrent.id, longLevel, Number(b.dataset.i))));
+      const allBtn = document.createElement("button");
+      allBtn.type = "button"; allBtn.className = "seg-btn"; allBtn.textContent = "▶ 連播成段";
+      allBtn.style.cssText = "background:var(--primary); color:#fff; padding:9px 18px; border-radius:10px; margin:6px 0 12px;";
+      allBtn.addEventListener("click", () => playLongAll());
+      log.append(allBtn);
       const vBox = document.getElementById("longVariants");
       vBox.innerHTML = "<h4 style='margin:16px 0 8px;'>關鍵句：四種講法對照</h4>";
       const labels = { casual: "平輩", polite: "丁寧", keigo: "敬語", written: "書面" };
@@ -402,6 +408,42 @@
       document.getElementById("longCard").scrollIntoView({ behavior: "smooth", block: "start" });
     }
     loadLong().catch(() => {});
+
+    let longPackPromise = null, longAudioEl = null, longPlayToken = 0;
+    async function longPack() {
+      if (!longPackPromise) longPackPromise = Promise.all(["audio/long-dialogue.json", "audio/long-dialogue2.json", "audio/long-dialogue3.json", "audio/long-dialogue4.json", "audio/long-dialogue5.json", "audio/long-dialogue6.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }))).then((parts) => Object.assign({}, ...parts));
+      return longPackPromise;
+    }
+    async function playLong(id, lv, i) {
+      longPlayToken++;
+      try {
+        const pack = await longPack();
+        const b64 = pack[`long-${id}-${lv.toLowerCase()}-${i}`];
+        if (!b64) return;
+        if (longAudioEl) { longAudioEl.pause(); longAudioEl.currentTime = 0; }
+        longAudioEl = new Audio("data:audio/mpeg;base64," + b64);
+        await longAudioEl.play();
+      } catch (e) { longPackPromise = null; }
+    }
+    async function playLongAll() {
+      const token = ++longPlayToken;
+      const id = longCurrent.id, lv = longLevel;
+      const n = longCurrent.levels[lv].turns.length;
+      for (let i = 0; i < n; i++) {
+        if (token !== longPlayToken) return;
+        const pack = await longPack().catch(() => null);
+        if (!pack || token !== longPlayToken) return;
+        const b64 = pack[`long-${id}-${lv.toLowerCase()}-${i}`];
+        if (!b64) continue;
+        await new Promise((resolve) => {
+          if (longAudioEl) { longAudioEl.pause(); longAudioEl.currentTime = 0; }
+          longAudioEl = new Audio("data:audio/mpeg;base64," + b64);
+          longAudioEl.onended = resolve; longAudioEl.onerror = resolve;
+          longAudioEl.play().catch(resolve);
+        });
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    }
 </script>
 </body>
 </html>
