@@ -230,7 +230,7 @@
     <div class="panel-header" style="margin-top:28px;">
       <div>
         <h2 class="panel-title">長情景對話 N5–N1</h2>
-        <p class="panel-desc">同一情境由 N5 升到 N1，關鍵句附平輩／丁寧／敬語／書面四種講法對照。</p>
+        <p class="panel-desc">同一情境由 N5 升到 N1，關鍵句附平輩／丁寧／敬語／書面四種講法對照；另有「自然口語」版，係真人喺日本講嘢嘅講法。</p>
       </div>
     </div>
     <div class="scenario-grid" id="longGrid"></div>
@@ -378,23 +378,38 @@
         b.addEventListener("click", () => { longLevel = lv; renderLong(); });
         lvBox.append(b);
       }
-      const seg = longCurrent.levels[longLevel];
+      if (longCurrent.natural && longCurrent.natural.turns) {
+        const nb = document.createElement("button");
+        nb.type = "button"; nb.className = "seg-btn"; nb.textContent = "自然口語";
+        nb.style.cssText = "padding:8px 16px; border-radius:10px; font-weight:700; border:2px solid var(--accent);" + (longLevel === "natural" ? "background:var(--accent); color:#fff;" : "background:transparent; color:var(--accent);");
+        nb.addEventListener("click", () => { longLevel = "natural"; renderLong(); });
+        lvBox.append(nb);
+      }
+      const isNatural = longLevel === "natural";
+      const seg = isNatural ? longCurrent.natural : longCurrent.levels[longLevel];
       const log = document.getElementById("longLog");
       log.innerHTML = "";
       seg.turns.forEach((t, i) => {
         const me = t.who === "me";
         const row = document.createElement("div");
         row.className = "bubble-row" + (me ? " me" : "");
-        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你（Kisumi）" : (longCurrent.npc || "對方") + "（Asa）")} <button type="button" class="seg-btn long-play" data-i="${i}" style="padding:2px 10px; border-radius:999px; background:var(--surface-soft);">▶ 播</button></div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
+        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你（Kisumi）" : (longCurrent.npc || "對方") + "（Asa）")}${isNatural ? "" : ` <button type="button" class="seg-btn long-play" data-i="${i}" style="padding:2px 10px; border-radius:999px; background:var(--surface-soft);">▶ 播</button>`}</div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
         log.append(row);
       });
-      log.querySelectorAll(".long-play").forEach((b) => b.addEventListener("click", () => playLong(longCurrent.id, longLevel, Number(b.dataset.i))));
-      const allBtn = document.createElement("button");
-      allBtn.type = "button"; allBtn.className = "seg-btn"; allBtn.textContent = "▶ 連播成段";
-      allBtn.style.cssText = "background:var(--primary); color:#fff; padding:9px 18px; border-radius:10px; margin:6px 0 12px;";
-      allBtn.addEventListener("click", () => playLongAll());
-      log.append(allBtn);
+      if (!isNatural) {
+        log.querySelectorAll(".long-play").forEach((b) => b.addEventListener("click", () => playLong(longCurrent.id, longLevel, Number(b.dataset.i))));
+        const allBtn = document.createElement("button");
+        allBtn.type = "button"; allBtn.className = "seg-btn"; allBtn.textContent = "▶ 連播成段";
+        allBtn.style.cssText = "background:var(--primary); color:#fff; padding:9px 18px; border-radius:10px; margin:6px 0 12px;";
+        allBtn.addEventListener("click", () => playLongAll());
+        log.append(allBtn);
+      }
       const vBox = document.getElementById("longVariants");
+      if (isNatural) {
+        vBox.innerHTML = "<p class='panel-desc' style='margin:16px 0 8px;'>自然口語版：真人講法——省略、相槌、縮約、講到一半改口。店員保持自然禮貌，客人係です・ます崩し；正式場合要收返，唔好照搬啲縮略同拖尾。（呢版暫時未有配音）</p>";
+        document.getElementById("longCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       vBox.innerHTML = "<h4 style='margin:16px 0 8px;'>關鍵句：四種講法對照</h4>";
       const labels = { casual: "平輩", polite: "丁寧", keigo: "敬語", written: "書面" };
       for (const v of seg.variants || []) {

@@ -2,10 +2,10 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.12.2";
+  const APP_VER = "v3.13.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.17";
+  const APP_VERSION = "2026.12.18";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
