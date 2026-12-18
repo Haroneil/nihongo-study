@@ -393,10 +393,10 @@
         const me = t.who === "me";
         const row = document.createElement("div");
         row.className = "bubble-row" + (me ? " me" : "");
-        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你（Kisumi）" : (longCurrent.npc || "對方") + "（Asa）")}${isNatural ? "" : ` <button type="button" class="seg-btn long-play" data-i="${i}" style="padding:2px 10px; border-radius:999px; background:var(--surface-soft);">▶ 播</button>`}</div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
+        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你（Kisumi）" : (longCurrent.npc || "對方") + "（Asa）")} <button type="button" class="seg-btn long-play" data-i="${i}" style="padding:2px 10px; border-radius:999px; background:var(--surface-soft);">▶ 播</button></div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
         log.append(row);
       });
-      if (!isNatural) {
+      {
         log.querySelectorAll(".long-play").forEach((b) => b.addEventListener("click", () => playLong(longCurrent.id, longLevel, Number(b.dataset.i))));
         const allBtn = document.createElement("button");
         allBtn.type = "button"; allBtn.className = "seg-btn"; allBtn.textContent = "▶ 連播成段";
@@ -406,7 +406,7 @@
       }
       const vBox = document.getElementById("longVariants");
       if (isNatural) {
-        vBox.innerHTML = "<p class='panel-desc' style='margin:16px 0 8px;'>自然口語版：真人講法——省略、相槌、縮約、講到一半改口。店員保持自然禮貌，客人係です・ます崩し；正式場合要收返，唔好照搬啲縮略同拖尾。（呢版暫時未有配音）</p>";
+        vBox.innerHTML = "<p class='panel-desc' style='margin:16px 0 8px;'>自然口語版：真人講法——省略、相槌、縮約、講到一半改口。店員保持自然禮貌，客人係です・ます崩し；正式場合要收返，唔好照搬啲縮略同拖尾。</p>";
         document.getElementById("longCard").scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
@@ -426,7 +426,7 @@
 
     const longPackPromises = {};
     let longAudioEl = null, longPlayToken = 0;
-    const LONG_PACK_FILE = { cafe: "audio/long-dialogue.json", station: "audio/long-dialogue2.json", hotel: "audio/long-dialogue3.json", clinic: "audio/long-dialogue4.json", shop: "audio/long-dialogue5.json", phone: "audio/long-dialogue6.json" };
+    const LONG_PACK_FILE = { cafe: "audio/long-dialogue.json", "station-long": "audio/long-dialogue2.json", "hotel-long": "audio/long-dialogue3.json", clinic: "audio/long-dialogue4.json", "shop-long": "audio/long-dialogue5.json", phone: "audio/long-dialogue6.json" };
     async function longPack(id) {
       const url = LONG_PACK_FILE[id];
       if (!longPackPromises[id]) longPackPromises[id] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
@@ -446,7 +446,7 @@
     async function playLongAll() {
       const token = ++longPlayToken;
       const id = longCurrent.id, lv = longLevel;
-      const n = longCurrent.levels[lv].turns.length;
+      const n = (lv === "natural" ? longCurrent.natural : longCurrent.levels[lv]).turns.length;
       for (let i = 0; i < n; i++) {
         if (token !== longPlayToken) return;
         const pack = await longPack(id).catch(() => null);
