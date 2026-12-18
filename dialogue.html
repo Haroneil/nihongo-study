@@ -227,6 +227,19 @@
       <button type="button" class="seg-btn" id="dlgNextBtn" style="display:none; background:var(--primary); color:#fff; padding:9px 18px; border-radius:var(--radius-sm); font-size:14px;">繼續 →</button>
       <button type="button" class="seg-btn" id="dlgRestartBtn" style="display:none; background:var(--surface-soft); padding:9px 18px; border-radius:var(--radius-sm); font-size:14px;">再玩一次</button>
     </section>
+    <div class="panel-header" style="margin-top:28px;">
+      <div>
+        <h2 class="panel-title">長情景對話 N5–N1</h2>
+        <p class="panel-desc">同一情境由 N5 升到 N1，關鍵句附平輩／丁寧／敬語／書面四種講法對照。</p>
+      </div>
+    </div>
+    <div class="scenario-grid" id="longGrid"></div>
+    <section class="card" id="longCard" style="display:none;">
+      <h3 id="longTitle" style="margin:0 0 10px;"></h3>
+      <div id="longLevels" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;"></div>
+      <div id="longLog"></div>
+      <div id="longVariants"></div>
+    </section>
     <p class="note">對方（Asa）同你（Kisumi）嘅對白全部預先配音，離線可播。揀錯唔會卡關，回饋會講明點解。</p>
   </main>
   <script>
@@ -333,6 +346,62 @@
     document.getElementById("dlgNextBtn").addEventListener("click", () => { stageIdx++; showStage(); });
     document.getElementById("dlgRestartBtn").addEventListener("click", () => startScenario(current));
     renderScenarios();
-  </script>
+  
+    // ---- Long dialogues N5-N1 with register variants ----
+    let longData = null, longCurrent = null, longLevel = "N5";
+    function rubyHtml(str) {
+      return String(str || "").replace(/([一-龯々]+)\[([^\]]+)\]/g, "<ruby>$1<rt>$2</rt></ruby>");
+    }
+    function escHtml(str) { const d = document.createElement("div"); d.textContent = str || ""; return d.innerHTML; }
+    async function loadLong() {
+      if (!longData) longData = await (await fetch("data/long-dialogues.json")).json();
+      const grid = document.getElementById("longGrid");
+      grid.innerHTML = "";
+      for (const sc of longData) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "card scenario-card";
+        b.innerHTML = `<p class="scenario-title">${escHtml(sc.title)}</p><p class="panel-desc">${escHtml(sc.desc || "")}</p><p class="panel-desc" style="margin-top:6px;"><span class="jlpt-badge">N5–N1</span></p>`;
+        b.addEventListener("click", () => { longCurrent = sc; longLevel = "N5"; renderLong(); });
+        grid.append(b);
+      }
+    }
+    function renderLong() {
+      if (!longCurrent) return;
+      document.getElementById("longCard").style.display = "";
+      document.getElementById("longTitle").textContent = longCurrent.title;
+      const lvBox = document.getElementById("longLevels");
+      lvBox.innerHTML = "";
+      for (const lv of ["N5", "N4", "N3", "N2", "N1"]) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "seg-btn"; b.textContent = lv;
+        b.style.cssText = "padding:8px 16px; border-radius:10px; font-weight:700;" + (lv === longLevel ? "background:var(--accent); color:#fff;" : "background:var(--surface-soft);");
+        b.addEventListener("click", () => { longLevel = lv; renderLong(); });
+        lvBox.append(b);
+      }
+      const seg = longCurrent.levels[longLevel];
+      const log = document.getElementById("longLog");
+      log.innerHTML = "";
+      for (const t of seg.turns) {
+        const me = t.who === "me";
+        const row = document.createElement("div");
+        row.className = "bubble-row" + (me ? " me" : "");
+        row.innerHTML = `<div class="bubble ${me ? "me" : "npc"}"><div class="who">${escHtml(me ? "你" : (longCurrent.npc || "對方"))}</div><div class="jp">${rubyHtml(escHtml(t.jp))}</div><div class="zh">${escHtml(t.zh)}</div>${t.note ? `<div class="zh" style="color:var(--accent);">${escHtml(t.note)}</div>` : ""}</div>`;
+        log.append(row);
+      }
+      const vBox = document.getElementById("longVariants");
+      vBox.innerHTML = "<h4 style='margin:16px 0 8px;'>關鍵句：四種講法對照</h4>";
+      const labels = { casual: "平輩", polite: "丁寧", keigo: "敬語", written: "書面" };
+      for (const v of seg.variants || []) {
+        const card = document.createElement("div");
+        card.style.cssText = "border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px;";
+        card.innerHTML = Object.keys(labels).map((k) =>
+          `<div style="display:flex; gap:10px; padding:4px 0;"><span style="min-width:44px; font-weight:700; color:var(--accent);">${labels[k]}</span><span>${rubyHtml(escHtml((v.forms || {})[k] || ""))}</span></div>`).join("") +
+          (v.note ? `<p class="panel-desc" style="margin:8px 0 0;">${escHtml(v.note)}</p>` : "");
+        vBox.append(card);
+      }
+      document.getElementById("longCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    loadLong().catch(() => {});
+</script>
 </body>
 </html>
