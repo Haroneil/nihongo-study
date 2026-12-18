@@ -393,7 +393,7 @@
   "levels": "全年級",
   "count": 24,
   "url": "verb-guide.json",
-  "bytes": 84928
+  "bytes": 76962
  },
  {
   "id": "practical-numbers",
@@ -1050,7 +1050,7 @@
   "levels": "全年級",
   "count": 104,
   "url": "kana-katakana.json",
-  "bytes": 355890
+  "bytes": 518147
  },
  {
   "id": "notation",
@@ -1086,7 +1086,7 @@
   "levels": "N3–N1",
   "count": 20,
   "url": "keigo-professional.json",
-  "bytes": 146767
+  "bytes": 152388
  },
  {
   "id": "grammar-detail-n5",
@@ -1095,7 +1095,7 @@
   "levels": "N5",
   "count": 80,
   "url": "grammar-detail-n5.json",
-  "bytes": 446200
+  "bytes": 455224
  },
  {
   "id": "grammar-detail-n4",
@@ -1104,7 +1104,7 @@
   "levels": "N4",
   "count": 110,
   "url": "grammar-detail-n4.json",
-  "bytes": 539529
+  "bytes": 661587
  },
  {
   "id": "grammar-detail-n3",
@@ -1113,7 +1113,7 @@
   "levels": "N3",
   "count": 145,
   "url": "grammar-detail-n3.json",
-  "bytes": 577704
+  "bytes": 592526
  },
  {
   "id": "grammar-detail-n2",
@@ -1122,7 +1122,7 @@
   "levels": "N2",
   "count": 193,
   "url": "grammar-detail-n2.json",
-  "bytes": 811788
+  "bytes": 831304
  },
  {
   "id": "grammar-detail-n1",
@@ -1131,6 +1131,6 @@
   "levels": "N1",
   "count": 152,
   "url": "grammar-detail-n1.json",
-  "bytes": 989190
+  "bytes": 900954
  }
 ]
