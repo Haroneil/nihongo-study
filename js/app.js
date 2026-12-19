@@ -2,10 +2,10 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.13.2";
+  const APP_VER = "v3.13.3";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.18";
+  const APP_VERSION = "2026.12.19";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -305,14 +305,52 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ESC_MAP[c]);
   }
 
-  const RUBY_RE = /([一-鿿々ヶァ-ヺー]+[ぁ-ゖ]*)\[([ぁ-ゖァ-ヺー]+)\]/g;
+  // Ruby notation is base[reading], but the base start is not marked in the
+  // data: in コピー機[き] the reading belongs only to 機, yet the regex base
+  // greedily includes the preceding katakana run. splitRubyBase() therefore
+  // moves a leading katakana run out of the ruby when the reading does not
+  // already cover it (exact katakana prefix, as in ローマ字[ローマじ], or its
+  // hiragana transliteration, as in アメリカ人[あめりかじん]). ヶ/ヵ are
+  // counter kanji, not katakana prefixes (ヶ月[かげつ] stays whole).
+  // A trailing okurigana run the reading does not end with likewise belongs
+  // outside the ruby (受け[う] -> 受[う]け). Digit/latin bases (１[いっ],
+  // Web[ウェブ]) are a separate alternative so they render instead of showing
+  // literal brackets, without swallowing a following kanji base
+  // (２人[ふたり] still matches 人[ふたり] only).
+  const RUBY_RE = /([一-鿿々ヶァ-ヺー]+[ぁ-ゖ]*|[0-9０-９A-Za-zＡ-Ｚａ-ｚ○〇]+)\[([ぁ-ゖァ-ヺー・]+)\]/g;
+  function kataToHira(str) {
+    return String(str).replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  }
+  function splitRubyBase(base, reading) {
+    let prefix = "";
+    let suffix = "";
+    let core = String(base);
+    const kata = core.match(/^[ァ-ヺー]+/);
+    if (kata && !/[ヶヵ]/.test(kata[0])) {
+      const rest = core.slice(kata[0].length);
+      if (/[一-鿿々ヶ]/.test(rest) && !reading.startsWith(kata[0]) && !reading.startsWith(kataToHira(kata[0]))) {
+        prefix = kata[0];
+        core = rest;
+      }
+    }
+    const okuri = core.match(/[ぁ-ゖ]+$/);
+    if (okuri && core.length > okuri[0].length && !reading.endsWith(okuri[0])) {
+      suffix = okuri[0];
+      core = core.slice(0, -okuri[0].length);
+    }
+    return { prefix, core, suffix };
+  }
+  function rubyHtml(base, reading) {
+    const parts = splitRubyBase(base, reading);
+    return `${esc(parts.prefix)}<ruby>${esc(parts.core)}<rt>${esc(reading)}</rt></ruby>${esc(parts.suffix)}`;
+  }
   function renderRuby(input) {
     const str = String(input == null ? "" : input);
     let out = "";
     let last = 0;
     for (const m of str.matchAll(RUBY_RE)) {
       out += esc(str.slice(last, m.index));
-      out += `<ruby>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>`;
+      out += rubyHtml(m[1], m[2]);
       last = m.index + m[0].length;
     }
     out += esc(str.slice(last));
@@ -369,7 +407,7 @@
     let last = 0;
     for (const m of String(jp).matchAll(RUBY_RE)) {
       for (const ch of String(jp).slice(last, m.index)) tokens.push({ plain: ch, html: esc(ch) });
-      tokens.push({ plain: m[1], html: `<ruby>${esc(m[1])}<rt>${esc(m[2])}</rt></ruby>` });
+      tokens.push({ plain: m[1], html: rubyHtml(m[1], m[2]) });
       last = m.index + m[0].length;
     }
     for (const ch of String(jp).slice(last)) tokens.push({ plain: ch, html: esc(ch) });
@@ -2314,9 +2352,14 @@
     return "";
   }
 
-  // Same ruby-to-spoken conversion as the standalone reader: 課文[かぶん] -> かぶん
+  // Same ruby-to-spoken conversion as the standalone reader: 課文[かぶん] -> かぶん.
+  // The katakana prefix / okurigana outside the ruby scope must be kept:
+  // コピー機[き] -> コピーき (not き), 受け[う] -> うけ (not う).
   function bookReaderSpoken(input) {
-    return String(input == null ? "" : input).replace(RUBY_RE, "$2");
+    return String(input == null ? "" : input).replace(RUBY_RE, (m, base, reading) => {
+      const parts = splitRubyBase(base, reading);
+      return parts.prefix + reading + parts.suffix;
+    });
   }
 
   function bookReaderSpeak(text) {
