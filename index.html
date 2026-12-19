@@ -1859,6 +1859,7 @@
       <button class="nav-btn active" data-tab="kana">五十音圖</button>
       <button class="nav-btn" data-tab="vocab">N5–N1 詞彙</button>
       <button class="nav-btn" data-tab="grammar">N5–N1 文法</button>
+      <button class="nav-btn" data-tab="levels">N5–N1 學習</button>
       <button class="nav-btn" data-tab="verbs">動詞變化</button>
       <button class="nav-btn" data-tab="kanji">漢字</button>
       <button class="nav-btn" data-tab="books">教材冊</button>
@@ -2123,6 +2124,18 @@
       </div>
       <div id="booksList"><div class="card" style="color:var(--text-muted);">讀取中…</div></div>
       <div id="bookReader" hidden></div>
+    </section>
+
+    <!-- TAB: N5-N1 LEVELS HUB -->
+    <section class="tab-panel" id="tab-levels">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">N5–N1 學習</h2>
+          <p class="panel-desc">揀級別，一頁睇晒該級詞彙、文法、練習與模擬試、文法詳解同教材冊。左上角 ☰ 側頁可以快速切換。</p>
+        </div>
+      </div>
+      <div class="level-drawer-levels" id="levelsPageLevels" style="padding:0 0 12px;"></div>
+      <div class="level-drawer-body" id="levelsPageBody" style="padding:0;"></div>
     </section>
 
     <!-- TAB 4: FLASHCARDS -->
@@ -2423,6 +2436,7 @@
         <button type="button" class="mobile-sheet-item active" data-mtab="kana"><span class="ms-ico">あ</span><span>五十音圖</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="vocab"><span class="ms-ico">📖</span><span>N5–N1 詞彙</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="grammar"><span class="ms-ico">📘</span><span>N5–N1 文法</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="levels"><span class="ms-ico">🎯</span><span>N5–N1 學習</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="verbs"><span class="ms-ico">🔤</span><span>動詞變化</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="kanji"><span class="ms-ico">漢</span><span>漢字</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="books"><span class="ms-ico">📚</span><span>教材冊</span></button>
@@ -2940,7 +2954,7 @@
     window.activateTabVisual = function (tab) {
       document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab || (tab === "quiz" && b.dataset.tab === "flashcards")));
       const drawerBtn = document.getElementById("openLevelDrawerBtn");
-      if (drawerBtn) drawerBtn.style.display = (tab === "vocab" || tab === "grammar") ? "" : "none";
+      if (drawerBtn) drawerBtn.style.display = (tab === "levels") ? "" : "none";
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + tab));
       document.querySelectorAll("#mobileBottomBar [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
       document.querySelectorAll("#mobileMoreGrid [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab || (tab === "quiz" && b.dataset.mtab === "flashcards")));
