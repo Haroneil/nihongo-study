@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.13.3";
+  const APP_VER = "v3.14.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.19";
@@ -5334,6 +5334,11 @@
       if (typeof renderKanaGrid === "function") renderKanaGrid();
     }
   }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-practice]");
+    if (btn) switchToTab(btn.dataset.practice, true);
+  });
 
   document.getElementById("navTabs")?.addEventListener("click", (e) => {
     const btn = e.target.closest(".nav-btn");

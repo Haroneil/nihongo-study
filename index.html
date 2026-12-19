@@ -1831,7 +1831,7 @@
 <body>
   <header class="app-header">
     <div class="header-inner">
-      <button class="install-header-btn" id="openLevelDrawerBtn" type="button" aria-label="級別選單" style="font-size:18px;">☰</button>
+      <button class="install-header-btn" id="openLevelDrawerBtn" type="button" aria-label="N5–N1 學習" style="font-size:18px; display:none;">☰</button>
       <div class="brand">
         <div class="brand-badge">あ</div>
         <div>
@@ -1850,7 +1850,7 @@
 
   <div class="level-drawer-backdrop" id="levelDrawerBackdrop" hidden></div>
   <aside class="level-drawer" id="levelDrawer" aria-label="級別選單">
-    <div class="level-drawer-head"><strong>選級別</strong><button type="button" class="install-header-btn" id="closeLevelDrawerBtn">✕</button></div>
+    <div class="level-drawer-head"><strong>N5–N1 學習</strong><button type="button" class="install-header-btn" id="closeLevelDrawerBtn">✕</button></div>
     <div class="level-drawer-levels" id="levelDrawerLevels"></div>
     <div class="level-drawer-body" id="levelDrawerBody"></div>
   </aside>
@@ -1862,8 +1862,7 @@
       <button class="nav-btn" data-tab="verbs">動詞變化</button>
       <button class="nav-btn" data-tab="kanji">漢字</button>
       <button class="nav-btn" data-tab="books">教材冊</button>
-      <button class="nav-btn" data-tab="flashcards">閃卡練習</button>
-      <button class="nav-btn" data-tab="quiz">小測驗</button>
+      <button class="nav-btn" data-tab="flashcards">閃卡與小測</button>
       <a class="nav-btn" href="pitch-accent.html" style="text-decoration:none;">高低重音</a>
       <a class="nav-btn" href="dialogue.html" style="text-decoration:none;">情境對話</a>
       <button class="nav-btn" data-tab="progress">進度與離線設定</button>
@@ -2128,6 +2127,10 @@
 
     <!-- TAB 4: FLASHCARDS -->
     <section class="tab-panel" id="tab-flashcards">
+      <div class="segmented" style="margin-bottom:14px;">
+        <button type="button" class="seg-btn active" data-practice="flashcards">🃏 閃卡練習</button>
+        <button type="button" class="seg-btn" data-practice="quiz">✏️ 小測驗</button>
+      </div>
       <div class="flashcard-wrap">
         <div class="panel-header">
           <div>
@@ -2196,6 +2199,10 @@
 
     <!-- TAB 5: QUIZ -->
     <section class="tab-panel" id="tab-quiz">
+      <div class="segmented" style="margin-bottom:14px;">
+        <button type="button" class="seg-btn" data-practice="flashcards">🃏 閃卡練習</button>
+        <button type="button" class="seg-btn active" data-practice="quiz">✏️ 小測驗</button>
+      </div>
       <div class="card" id="mockExamEntryBar" style="max-width:920px; margin:0 auto 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
         <div>
           <h3 style="margin:0 0 4px; font-size:16px;">📝 JLPT 模擬試卷 01（N5–N1 言語知識・讀解）</h3>
@@ -2419,8 +2426,7 @@
         <button type="button" class="mobile-sheet-item" data-mtab="verbs"><span class="ms-ico">🔤</span><span>動詞變化</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="kanji"><span class="ms-ico">漢</span><span>漢字</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="books"><span class="ms-ico">📚</span><span>教材冊</span></button>
-        <button type="button" class="mobile-sheet-item" data-mtab="flashcards"><span class="ms-ico">🃏</span><span>閃卡練習</span></button>
-        <button type="button" class="mobile-sheet-item" data-mtab="quiz"><span class="ms-ico">✏️</span><span>小測驗</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="flashcards"><span class="ms-ico">🃏</span><span>閃卡與小測</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="progress"><span class="ms-ico">⚙️</span><span>進度離線</span></button>
       </div>
     </div>
@@ -2932,10 +2938,12 @@
 
     // Navigation
     window.activateTabVisual = function (tab) {
-      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab || (tab === "quiz" && b.dataset.tab === "flashcards")));
+      const drawerBtn = document.getElementById("openLevelDrawerBtn");
+      if (drawerBtn) drawerBtn.style.display = (tab === "vocab" || tab === "grammar") ? "" : "none";
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + tab));
       document.querySelectorAll("#mobileBottomBar [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
-      document.querySelectorAll("#mobileMoreGrid [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab));
+      document.querySelectorAll("#mobileMoreGrid [data-mtab]").forEach((b) => b.classList.toggle("active", b.dataset.mtab === tab || (tab === "quiz" && b.dataset.mtab === "flashcards")));
       const moreBtn = document.getElementById("mobileMoreBtn");
       if (moreBtn) {
         const directTabs = ["kana", "vocab", "grammar", "books"];
