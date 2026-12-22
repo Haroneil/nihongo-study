@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.7";
+  const APP_VER = "v3.14.8";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.22";
@@ -5189,7 +5189,7 @@
     const urls = ["./topics/catalog.json", "./topics/files.json"];
     for (const item of catalog) {
       if (allow.has(item.group) && item.url) {
-        urls.push(item.url.startsWith("./") ? item.url : "./" + item.url.replace(/^\/+/, ""));
+        const u = item.url.replace(/^\.?\/+/, ""); urls.push("./" + (u.startsWith("topics/") ? u : "topics/" + u));
       }
     }
     return [...new Set(urls)];
@@ -5459,7 +5459,7 @@
       if (!pk || !pk.removable) return;
       try {
         const cache = await caches.open(pk.cacheName);
-        if (pk.prefix) {
+        if (pk.prefix && pk.id === "speech") {
           const keys = await cache.keys();
           await Promise.all(
             keys
@@ -5522,9 +5522,17 @@
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { ok: false, reason: "備份檔案必須係 JSON 物件。" };
     }
-    const hasKey = RECOGNIZED_STATE_KEYS.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
-    if (!hasKey) {
-      return { ok: false, reason: "檔案內搵唔到任何有效嘅學習進度欄位。" };
+    const ARRAY_KEYS = ["masteredHira","masteredKata","masteredVocab","masteredGrammar","masteredKanji","wrong","readLessons","favorites","readingDone"];
+    const OBJECT_KEYS = ["srs","answerStats","mockSettled"];
+    const NUMBER_KEYS = ["bestQuiz","quizCount","speechRate"];
+    const STRING_KEYS = ["notes","speechVoice","speechEngine"];
+    let validFields = 0;
+    for (const k of ARRAY_KEYS) if (k in parsed) { if (!Array.isArray(parsed[k])) return { ok: false, reason: `欄位 ${k} 型別錯誤，唔係陣列。` }; validFields++; }
+    for (const k of OBJECT_KEYS) if (k in parsed) { if (!parsed[k] || typeof parsed[k] !== "object" || Array.isArray(parsed[k])) return { ok: false, reason: `欄位 ${k} 型別錯誤。` }; validFields++; }
+    for (const k of NUMBER_KEYS) if (k in parsed) { if (typeof parsed[k] !== "number" || !Number.isFinite(parsed[k])) return { ok: false, reason: `欄位 ${k} 型別錯誤。` }; validFields++; }
+    for (const k of STRING_KEYS) if (k in parsed) { if (typeof parsed[k] !== "string") return { ok: false, reason: `欄位 ${k} 型別錯誤。` }; validFields++; }
+    if (!validFields) {
+      return { ok: false, reason: "檔案內搵唔到任何有效嘅學習進度欄位（只有備份標記唔算）。" };
     }
     return { ok: true };
   }
@@ -5565,6 +5573,11 @@
           importInput.value = "";
           return;
         }
+        const curCount = (state.masteredVocab || []).length + (state.masteredGrammar || []).length + (state.masteredKanji || []).length;
+        const newCount = (Array.isArray(parsed.masteredVocab) ? parsed.masteredVocab.length : 0) + (Array.isArray(parsed.masteredGrammar) ? parsed.masteredGrammar.length : 0) + (Array.isArray(parsed.masteredKanji) ? parsed.masteredKanji.length : 0);
+        if (!window.confirm(`匯入會覆蓋現有進度（現有已掌握 ${curCount} 項，備份 ${newCount} 項）。確定繼續？`)) { importInput.value = ""; return; }
+        const prevState = state;
+        const prevExtra = collectExtraStorage();
         state = window.normalizeState(parsed);
         if (parsed._extraStorage && typeof parsed._extraStorage === "object" && !Array.isArray(parsed._extraStorage)) {
           for (const [k, v] of Object.entries(parsed._extraStorage)) {
@@ -5580,10 +5593,25 @@
             }
           } catch (_) {}
         }
+        // Full restore: drop mock drafts not present in the backup
+        try {
+          const keep = new Set(Object.keys((parsed._extraStorage && typeof parsed._extraStorage === "object") ? parsed._extraStorage : {}));
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && /^nihongo:mock:(n[1-5]):01:v1$/.test(k) && !keep.has(k)) localStorage.removeItem(k);
+          }
+        } catch (_) {}
         if (notesEl) notesEl.value = state.notes || "";
         syncVoiceUI();
         if (engineSelect) engineSelect.value = state.speechEngine || "system";
-        saveState();
+        if (saveState() === false) {
+          state = prevState;
+          try { for (const [k, v] of Object.entries(prevExtra)) localStorage.setItem(k, v); } catch (_) {}
+          saveState();
+          showToast("寫入失敗（可能儲存空間不足），已還原原有進度。");
+          importInput.value = "";
+          return;
+        }
         syncWrongToSrs();
         updateSrsBadges();
         renderKanaGrid();
@@ -5606,6 +5634,12 @@
   document.getElementById("resetOpenModalBtn")?.addEventListener("click", () => resetModal?.classList.add("open"));
   document.getElementById("resetCancelBtn")?.addEventListener("click", () => resetModal?.classList.remove("open"));
   document.getElementById("resetConfirmBtn")?.addEventListener("click", () => {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && /^nihongo:mock:(n[1-5]):01:v1$/.test(k)) localStorage.removeItem(k);
+      }
+    } catch (_) {}
     state = window.normalizeState(null);
     if (notesEl) notesEl.value = "";
     saveState();
@@ -5652,6 +5686,8 @@
   let gsScope = "all";
   let gsLastResults = [];
   let gsLoading = false;
+  let gsLoadPromise = null;
+  let gsSeq = 0;
   let readingDataCache = null;
 
   function openGlobalSearch() {
@@ -5676,19 +5712,16 @@
   }
 
   async function ensureAllForGlobalSearch() {
-    if (gsLoading) return;
+    if (gsLoadPromise) return gsLoadPromise;
     gsLoading = true;
-    try {
-      await Promise.allSettled([
-        ensureVocab("ALL"),
-        ensureGrammar("ALL"),
-        typeof ensureVerbs === "function" ? ensureVerbs() : Promise.resolve(),
-        typeof ensureKanji === "function" ? ensureKanji() : Promise.resolve(),
-        readingDataCache ? Promise.resolve() : fetchJSON("./data/reading.json").then((d) => { readingDataCache = d; }).catch(() => { readingDataCache = []; })
-      ]);
-    } finally {
-      gsLoading = false;
-    }
+    gsLoadPromise = Promise.allSettled([
+      ensureVocab("ALL"),
+      ensureGrammar("ALL"),
+      verbsData ? Promise.resolve() : fetchJSON("./data/verbs.json").then((d) => { verbsData = d; }),
+      kanjiData ? Promise.resolve() : fetchJSON("./data/kanji.json").then((d) => { kanjiData = d; }),
+      readingDataCache ? Promise.resolve() : fetchJSON("./data/reading.json").then((d) => { readingDataCache = d; })
+    ]).finally(() => { gsLoading = false; gsLoadPromise = null; });
+    return gsLoadPromise;
   }
 
   async function runGlobalSearch() {
@@ -5708,7 +5741,9 @@
     }
 
     if (st) st.textContent = "搜尋資料載入中…";
+    const mySeq = ++gsSeq;
     await ensureAllForGlobalSearch();
+    if (mySeq !== gsSeq) return;
 
     const hits = [];
     const MAX_PER = gsScope === "all" ? 30 : 120;
@@ -5836,21 +5871,21 @@
           const ok =
             (k.c && k.c.includes(q)) ||
             (k.m && k.m.toLowerCase().includes(q)) ||
-            (k.on && k.on.toLowerCase().includes(q)) ||
-            (k.kun && k.kun.toLowerCase().includes(q)) ||
+            (Array.isArray(k.on) ? k.on.some((x) => String(x).toLowerCase().includes(q)) : (k.on && String(k.on).toLowerCase().includes(q))) ||
+            (Array.isArray(k.kun) ? k.kun.some((x) => String(x).toLowerCase().includes(q)) : (k.kun && String(k.kun).toLowerCase().includes(q))) ||
             (k.r && k.r.toLowerCase().includes(q));
           if (!ok) continue;
         }
         hits.push({
-          kind: "kanji", fKey, badge: `漢字・${k.level || ""}`, tab: "kanji", level: k.level || "",
-          title: k.c || "", sub: [k.on ? `音:${k.on}` : "", k.kun ? `訓:${k.kun}` : ""].filter(Boolean).join(" "),
+          kind: "kanji", fKey, badge: `漢字・${k.lvl || k.level || ""}`, tab: "kanji", level: k.lvl || k.level || "",
+          title: k.c || "", sub: [k.on ? `音:${Array.isArray(k.on) ? k.on.join("・") : k.on}` : "", k.kun ? `訓:${Array.isArray(k.kun) ? k.kun.join("・") : k.kun}` : ""].filter(Boolean).join(" "),
           meaning: k.m || "", ex: "",
           anki: {
             front: k.c || "",
-            reading: [k.on ? `音:${k.on}` : "", k.kun ? `訓:${k.kun}` : ""].filter(Boolean).join(" "),
+            reading: [k.on ? `音:${Array.isArray(k.on) ? k.on.join("・") : k.on}` : "", k.kun ? `訓:${Array.isArray(k.kun) ? k.kun.join("・") : k.kun}` : ""].filter(Boolean).join(" "),
             meaning: k.m || "",
             example: "",
-            tags: `nihongo kanji ${k.level ? "JLPT_" + k.level : ""}`
+            tags: `nihongo kanji ${(k.lvl || k.level) ? "JLPT_" + (k.lvl || k.level) : ""}`
           }
         });
         c++;
@@ -5889,7 +5924,7 @@
             </div>
             <div style="display:flex; gap:6px; flex-shrink:0;">
               <button type="button" class="icon-btn ${isFav ? "learned" : ""}" data-gs-fav="${esc(h.fKey)}" style="min-height:28px; padding:2px 8px; font-size:12px;">${isFav ? "★" : "☆"}</button>
-              <button type="button" class="icon-btn" data-gs-jump="${esc(h.tab)}" data-gs-q="${esc(rawQ)}" style="min-height:28px; padding:2px 8px; font-size:12px;">前往</button>
+              <button type="button" class="icon-btn" data-gs-jump="${esc(h.tab)}" data-gs-q="${esc(rawQ)}" data-gs-fav="${esc(h.fKey)}" style="min-height:28px; padding:2px 8px; font-size:12px;">前往</button>
             </div>
           </div>
           ${h.meaning ? `<div style="font-size:13px; margin-top:4px;">${esc(h.meaning)}</div>` : ""}
@@ -5931,12 +5966,17 @@
       closeGlobalSearch();
       const navBtn = document.querySelector(`#navTabs .nav-btn[data-tab="${tab}"]`);
       navBtn?.click();
-      if (tab === "vocab" && q) {
+      if (tab === "reading") {
+        const rid = (jb.dataset.gsFav || "").replace(/^reading:/, "");
+        if (rid) { readingActiveId = rid; readingAnswers = {}; readingSubmitted = false; renderReadingTab(); }
+      } else if (tab === "vocab" && q) {
+        document.querySelector('#vocabLevels [data-level="ALL"]')?.click();
         const si = document.getElementById("vocabSearch");
         if (si) si.value = q;
         vocabQuery = q;
         refreshVocab(true);
       } else if (tab === "grammar" && q) {
+        document.querySelector('#grammarLevels [data-glevel="ALL"]')?.click();
         const si = document.getElementById("grammarSearch");
         if (si) si.value = q;
         grammarQuery = q;
@@ -5969,7 +6009,8 @@
       const data = await fetchJSON("./data/reading.json");
       readingDataCache = Array.isArray(data) ? data : [];
     } catch (e) {
-      readingDataCache = [];
+      readingDataCache = null;
+      return [];
     }
     return readingDataCache;
   }
@@ -6097,6 +6138,10 @@
     const btn = e.target.closest("[data-ropen]");
     if (!btn) return;
     readingActiveId = btn.dataset.ropen;
+    if (Array.isArray(readingDataCache)) {
+      const rp = readingDataCache.find((x) => x.id === readingActiveId);
+      if (rp) (rp.questions || []).forEach((qq) => { qq.options = shuffle([...(qq.options || [])]); });
+    }
     readingAnswers = {};
     readingSubmitted = false;
     readingShowZh = false;

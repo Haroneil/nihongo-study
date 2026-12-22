@@ -2902,12 +2902,14 @@
     }
 
     function saveState() {
+      let ok = true;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        // Ignore storage errors
+        ok = false;
       }
       renderProgress();
+      return ok;
     }
 
     let state = loadState();
