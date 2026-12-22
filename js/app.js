@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.4";
+  const APP_VER = "v3.14.5";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.22";
@@ -5166,7 +5166,8 @@
     "./data/verb-examples.json",
     "./data/kana-words.json",
     "./data/pitch.json",
-    "./data/grammar_deep.json"
+    "./data/grammar_deep.json",
+    "./data/reading.json"
   ];
   const levelDataFiles = (lv) => {
     const l = lv.toLowerCase();
@@ -5953,6 +5954,227 @@
     }
   });
 
+  // ---- TAB: READING COMPREHENSION ----
+  let readingLevel = "ALL";
+  let readingActiveId = null;
+  let readingShowRuby = true;
+  let readingShowZh = false;
+  let readingSubmitted = false;
+  let readingAnswers = {};
+  let readingHighlightPara = null;
+
+  async function ensureReadingData() {
+    if (Array.isArray(readingDataCache)) return readingDataCache;
+    try {
+      const data = await fetchJSON("./data/reading.json");
+      readingDataCache = Array.isArray(data) ? data : [];
+    } catch (e) {
+      readingDataCache = [];
+    }
+    return readingDataCache;
+  }
+
+  function readingTextHtml(txt) {
+    return readingShowRuby ? renderRuby(txt) : esc(stripRuby(txt));
+  }
+
+  async function renderReadingTab() {
+    const listEl = document.getElementById("readingList");
+    const viewerEl = document.getElementById("readingViewer");
+    if (!listEl || !viewerEl) return;
+    const data = await ensureReadingData();
+    if (!data.length) {
+      listEl.innerHTML = '<div class="card" style="color:var(--text-muted);">離線狀態下未能讀取讀解資料，請連線後重新整理。</div>';
+      viewerEl.style.display = "none";
+      return;
+    }
+
+    if (readingActiveId) {
+      const p = data.find((x) => x.id === readingActiveId);
+      if (p) {
+        listEl.style.display = "none";
+        viewerEl.style.display = "block";
+        const fullSpeak = (p.paragraphs || []).map((x) => stripRuby(x.jp)).join(" ");
+        const parasHtml = (p.paragraphs || []).map((para, idx) => {
+          const hl = readingSubmitted && readingHighlightPara === idx;
+          return `
+            <div style="padding:12px 14px; border-radius:10px; margin-bottom:10px; border:1px solid ${hl ? "var(--primary)" : "var(--border)"}; background:${hl ? "var(--primary-soft)" : "var(--surface)"};">
+              <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px; font-weight:700;">第 ${idx + 1} 段${hl ? " · 依據段落" : ""}</div>
+              <div style="font-family:var(--font-jp); font-size:16px; line-height:2.05;">${readingTextHtml(para.jp)}</div>
+              ${readingShowZh || readingSubmitted ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:13.5px; color:var(--text-muted); line-height:1.6;">${esc(para.zh)}</div>` : ""}
+            </div>`;
+        }).join("");
+
+        let score = 0;
+        const qsHtml = (p.questions || []).map((q, qi) => {
+          const chosen = readingAnswers[qi];
+          const isOk = chosen === q.answer;
+          if (readingSubmitted && isOk) score += 1;
+          const optsHtml = (q.options || []).map((opt) => {
+            const selected = chosen === opt;
+            let st = "border:1px solid var(--border); background:var(--surface);";
+            if (readingSubmitted) {
+              if (opt === q.answer) st = "border:1.5px solid var(--success); background:rgba(22,163,74,.1);";
+              else if (selected) st = "border:1.5px solid #dc2626; background:rgba(220,38,38,.08);";
+            } else if (selected) {
+              st = "border:1.5px solid var(--primary); background:var(--primary-soft);";
+            }
+            return `<button type="button" data-rq="${qi}" data-ropt="${esc(opt)}" style="text-align:left; padding:10px 12px; border-radius:10px; font-family:var(--font-jp); font-size:14.5px; cursor:pointer; color:var(--text); ${st}" ${readingSubmitted ? "disabled" : ""}>${readingTextHtml(opt)}</button>`;
+          }).join("");
+
+          return `
+            <div class="card" style="margin-bottom:12px;">
+              <div style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:4px;">第 ${qi + 1} 題</div>
+              <div style="font-family:var(--font-jp); font-size:15px; line-height:1.9; margin-bottom:10px;">${readingTextHtml(q.q)}</div>
+              <div style="display:grid; grid-template-columns:1fr; gap:8px;">${optsHtml}</div>
+              ${readingSubmitted ? `
+                <div style="margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--surface-2); font-size:13px; line-height:1.65;">
+                  <strong style="color:${isOk ? "var(--success)" : "#dc2626"};">${isOk ? "✓ 正確" : "✗ 答錯"}</strong>
+                  · 正解：<span style="font-family:var(--font-jp); font-weight:700;">${readingTextHtml(q.answer)}</span>
+                  <div style="margin-top:4px; color:var(--text-muted);">${readingTextHtml(q.explain)}</div>
+                  <button type="button" class="icon-btn" data-r-hl="${q.evidencePara}" style="margin-top:6px; font-size:12px; min-height:28px; padding:2px 8px;">高亮依據：第 ${(q.evidencePara || 0) + 1} 段</button>
+                </div>` : ""}
+            </div>`;
+        }).join("");
+
+        viewerEl.innerHTML = `
+          <div class="card" style="margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <button type="button" class="btn" id="readingBackBtn" style="min-height:34px; padding:4px 12px; font-size:13px;">← 返回列表</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="icon-btn" id="readingRubyToggle">${readingShowRuby ? "假名：開" : "假名：關"}</button>
+                <button type="button" class="icon-btn" id="readingZhToggle">${readingShowZh || readingSubmitted ? "譯文：開" : "譯文：關"}</button>
+                <button type="button" class="icon-btn" data-speak="${esc(fullSpeak)}">🔊 朗讀全文</button>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+              <span class="jlpt-badge jlpt-${esc(p.level)}">${esc(p.level)}</span>
+              <span style="font-size:12px; color:var(--text-muted);">${esc(p.genre || "")}</span>
+              <h3 style="margin:0; font-family:var(--font-jp); font-size:18px;">${readingTextHtml(p.title)}</h3>
+            </div>
+            ${parasHtml}
+          </div>
+          <div>${qsHtml}</div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px;">
+            ${!readingSubmitted
+              ? `<button type="button" class="btn btn-primary" id="readingSubmitBtn">提交答案並核對</button>`
+              : `<strong style="font-size:15px;">得分：${score} / ${(p.questions || []).length}</strong>
+                 <button type="button" class="btn" id="readingRetryBtn">↻ 再做一次</button>`}
+          </div>`;
+        return;
+      }
+    }
+
+    listEl.style.display = "grid";
+    viewerEl.style.display = "none";
+    const filtered = readingLevel === "ALL" ? data : data.filter((x) => x.level === readingLevel);
+    listEl.innerHTML = filtered.map((p) => {
+      const done = state.readingDone && state.readingDone[p.id];
+      return `
+        <article class="card" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="jlpt-badge jlpt-${esc(p.level)}">${esc(p.level)}</span>
+            <span style="font-size:12px; color:${done ? "var(--success)" : "var(--text-muted)"}; font-weight:600;">
+              ${done ? `✓ ${done.score}/${done.total}` : `${(p.questions || []).length} 題`}
+            </span>
+          </div>
+          <h3 style="margin:0; font-family:var(--font-jp); font-size:16px;">${renderRuby(p.title)}</h3>
+          <div style="font-size:12.5px; color:var(--text-muted);">${esc(p.genre || "")} · ${(p.paragraphs || []).length} 段</div>
+          <button type="button" class="btn btn-primary" data-ropen="${esc(p.id)}" style="margin-top:auto; min-height:36px; font-size:13px;">開始閱讀</button>
+        </article>`;
+    }).join("");
+  }
+
+  document.getElementById("readingLevels")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-rlevel]");
+    if (!btn) return;
+    readingLevel = btn.dataset.rlevel;
+    readingActiveId = null;
+    document.querySelectorAll("#readingLevels [data-rlevel]").forEach((b) => b.classList.toggle("active", b === btn));
+    renderReadingTab();
+  });
+  document.getElementById("readingList")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ropen]");
+    if (!btn) return;
+    readingActiveId = btn.dataset.ropen;
+    readingAnswers = {};
+    readingSubmitted = false;
+    readingShowZh = false;
+    readingHighlightPara = null;
+    renderReadingTab();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("readingViewer")?.addEventListener("click", async (e) => {
+    if (e.target.closest("#readingBackBtn")) {
+      readingActiveId = null;
+      renderReadingTab();
+      return;
+    }
+    if (e.target.closest("#readingRubyToggle")) {
+      readingShowRuby = !readingShowRuby;
+      renderReadingTab();
+      return;
+    }
+    if (e.target.closest("#readingZhToggle")) {
+      readingShowZh = !readingShowZh;
+      renderReadingTab();
+      return;
+    }
+    const hlBtn = e.target.closest("[data-r-hl]");
+    if (hlBtn) {
+      readingHighlightPara = Number(hlBtn.dataset.rHl);
+      renderReadingTab();
+      return;
+    }
+    const optBtn = e.target.closest("[data-rq]");
+    if (optBtn && !readingSubmitted) {
+      readingAnswers[Number(optBtn.dataset.rq)] = optBtn.dataset.ropt;
+      renderReadingTab();
+      return;
+    }
+    if (e.target.closest("#readingRetryBtn")) {
+      readingAnswers = {};
+      readingSubmitted = false;
+      readingHighlightPara = null;
+      renderReadingTab();
+      return;
+    }
+    if (e.target.closest("#readingSubmitBtn")) {
+      const data = await ensureReadingData();
+      const p = data.find((x) => x.id === readingActiveId);
+      if (!p) return;
+      const qs = p.questions || [];
+      let score = 0;
+      state.wrong = Array.isArray(state.wrong) ? state.wrong : [];
+      qs.forEach((q, qi) => {
+        const chosen = readingAnswers[qi];
+        if (chosen === q.answer) {
+          score += 1;
+        } else {
+          const wid = `reading:${p.level.toLowerCase()}:${p.id}:q${qi + 1}`;
+          if (!state.wrong.some((w) => w && w.id === wid)) {
+            state.wrong.push({
+              id: wid,
+              typeLabel: `長文讀解・${p.level}`,
+              prompt: stripRuby(q.q),
+              answer: stripRuby(q.answer),
+              explain: stripRuby(q.explain || "")
+            });
+          }
+        }
+      });
+      state.readingDone = state.readingDone || {};
+      state.readingDone[p.id] = { score, total: qs.length, date: todayStr() };
+      readingSubmitted = true;
+      readingHighlightPara = qs[0] ? qs[0].evidencePara : 0;
+      saveState();
+      syncWrongToSrs();
+      updateSrsBadges();
+      renderReadingTab();
+      showToast(`讀解完成！得分 ${score} / ${qs.length}`);
+    }
+  });
+
   // ---- Lazy Tab Activation ----
   const tabLoaded = {};
   function handleTabActivated(tab) {
@@ -5968,6 +6190,8 @@
     } else if (tab === "kanji" && !tabLoaded.kanji) {
       tabLoaded.kanji = true;
       refreshKanji();
+    } else if (tab === "reading") {
+      renderReadingTab();
     } else if (tab === "books" && !tabLoaded.books) {
       tabLoaded.books = true;
       refreshBooks();

@@ -1864,6 +1864,7 @@
       <button class="nav-btn" data-tab="verbs">動詞變化</button>
       <button class="nav-btn" data-tab="kanji">漢字</button>
       <button class="nav-btn" data-tab="books">教材冊</button>
+      <button class="nav-btn" data-tab="reading">長文讀解</button>
       <button class="nav-btn" data-tab="flashcards">閃卡與小測</button>
       <a class="nav-btn" href="pitch-accent.html" style="text-decoration:none;">高低重音</a>
       <a class="nav-btn" href="dialogue.html" style="text-decoration:none;">情境對話</a>
@@ -2130,6 +2131,26 @@
     </section>
 
     <!-- TAB: N5-N1 LEVELS HUB -->
+    <!-- TAB: READING COMPREHENSION -->
+    <section class="tab-panel" id="tab-reading">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">長文讀解練習（N5–N1）</h2>
+          <p class="panel-desc">每級 2 篇原創短文，附注音開關、朗讀、逐段廣東話對譯、4 選項理解題與依據段落高亮解說；答錯自動記入錯題本同 SRS。</p>
+        </div>
+      </div>
+      <div class="cat-pills" id="readingLevels">
+        <button type="button" class="cat-pill active" data-rlevel="ALL">全部等級</button>
+        <button type="button" class="cat-pill" data-rlevel="N5">N5</button>
+        <button type="button" class="cat-pill" data-rlevel="N4">N4</button>
+        <button type="button" class="cat-pill" data-rlevel="N3">N3</button>
+        <button type="button" class="cat-pill" data-rlevel="N2">N2</button>
+        <button type="button" class="cat-pill" data-rlevel="N1">N1</button>
+      </div>
+      <div id="readingList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:12px; margin-top:12px;"></div>
+      <div id="readingViewer" style="display:none; margin-top:12px;"></div>
+    </section>
+
     <section class="tab-panel" id="tab-levels">
       <div class="panel-header">
         <div>
@@ -2444,6 +2465,7 @@
         <button type="button" class="mobile-sheet-item" data-mtab="verbs"><span class="ms-ico">🔤</span><span>動詞變化</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="kanji"><span class="ms-ico">漢</span><span>漢字</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="books"><span class="ms-ico">📚</span><span>教材冊</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="reading"><span class="ms-ico">📰</span><span>長文讀解</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="flashcards"><span class="ms-ico">🃏</span><span>閃卡與小測</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="progress"><span class="ms-ico">⚙️</span><span>進度離線</span></button>
       </div>
