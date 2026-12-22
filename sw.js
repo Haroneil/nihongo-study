@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.14.1";
+const APP_VERSION = "v3.14.2";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";

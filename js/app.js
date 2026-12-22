@@ -2,25 +2,60 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.1";
+  const APP_VER = "v3.14.2";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.19";
+  const APP_VERSION = "2026.12.22";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
 
-  // Extend normalizeState so masteredKanji persists cleanly across reloads & imports
+  // Extend normalizeState so masteredKanji, favorites, readingDone, etc. persist cleanly across reloads & imports
   const _origNormalize = window.normalizeState;
+  function dedupStrArr(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const x of arr) {
+      if (typeof x === "string" && x && !seen.has(x)) {
+        seen.add(x);
+        out.push(x);
+      }
+    }
+    return out;
+  }
   window.normalizeState = function (parsed) {
     const base = _origNormalize(parsed);
-    const p = parsed && typeof parsed === "object" ? parsed : {};
-    base.masteredKanji = Array.isArray(p.masteredKanji) ? p.masteredKanji : [];
+    const p = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    base.masteredHira = dedupStrArr(base.masteredHira);
+    base.masteredKata = dedupStrArr(base.masteredKata);
+    base.masteredVocab = dedupStrArr(base.masteredVocab);
+    base.masteredGrammar = dedupStrArr(base.masteredGrammar);
+    base.masteredKanji = dedupStrArr(p.masteredKanji);
+    base.favorites = dedupStrArr(p.favorites);
+    const rawRate = Number(p.speechRate);
+    base.speechRate = Number.isFinite(rawRate) && rawRate > 0 ? Math.min(1.5, Math.max(0.5, rawRate)) : 0.9;
     // Per-lesson read marks for the in-app topic reader: { topicId: [lessonId, ...] }
     base.readLessons = {};
     if (p.readLessons && typeof p.readLessons === "object" && !Array.isArray(p.readLessons)) {
       for (const [k, v] of Object.entries(p.readLessons)) {
-        if (Array.isArray(v)) base.readLessons[k] = v.filter((x) => typeof x === "string");
+        if (Array.isArray(v)) base.readLessons[k] = dedupStrArr(v);
+      }
+    }
+    // Reading comprehension progress: { passageId: { score, total, date } }
+    base.readingDone = {};
+    if (p.readingDone && typeof p.readingDone === "object" && !Array.isArray(p.readingDone)) {
+      for (const [k, v] of Object.entries(p.readingDone)) {
+        if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+        const score = Math.max(0, Math.floor(Number(v.score) || 0));
+        const total = Math.max(0, Math.floor(Number(v.total) || 0));
+        if (total > 0) {
+          base.readingDone[String(k).slice(0, 80)] = {
+            score: Math.min(score, total),
+            total,
+            date: typeof v.date === "string" ? v.date.slice(0, 32) : ""
+          };
+        }
       }
     }
     // Answer accuracy stats for the weakness map: { byType: { label: {ok, ng} } }
@@ -54,6 +89,25 @@
     }
     return base;
   };
+  // Wrap saveState so QuotaExceededError / storage failure notifies the user instead of failing silently
+  let _quotaWarned = false;
+  const _origSaveState = typeof saveState === "function" ? saveState : null;
+  if (_origSaveState) {
+    saveState = function () {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        _quotaWarned = false;
+      } catch (e) {
+        if (!_quotaWarned) {
+          _quotaWarned = true;
+          try {
+            showToast("本機儲存空間已滿或受限，建議立即匯出備份！");
+          } catch (_) {}
+        }
+      }
+      renderProgress();
+    };
+  }
   function todayStr() {
     const d = new Date();
     const y = d.getFullYear();
@@ -5028,6 +5082,19 @@
           </div>`;
       }).join("");
     }
+
+    const bStat = document.getElementById("backupStatusSummary");
+    if (bStat) {
+      let lastAt = "";
+      try { lastAt = localStorage.getItem("nihongo:lastBackupAt") || ""; } catch (e) {}
+      const lastTxt = lastAt ? lastAt.replace("T", " ").slice(0, 16) : "尚未匯出";
+      const srsCnt = Object.keys(state.srs || {}).length;
+      const favCnt = (state.favorites || []).length;
+      const readCnt = Object.keys(state.readingDone || {}).length;
+      bStat.innerHTML =
+        `上次備份：<strong>${esc(lastTxt)}</strong><br>` +
+        `目前資料：平假名 ${hiraCount} · 片假名 ${kataCount} · 單字 ${vocabMasCount} · 文法 ${gramMasCount} · 漢字 ${(state.masteredKanji || []).length} · 錯題 ${(state.wrong || []).length} · SRS ${srsCnt} · 收藏 ${favCnt} · 讀解 ${readCnt}`;
+    }
   }
   window.renderProgress = renderProgress;
 
@@ -5241,17 +5308,59 @@
     );
   }
 
+  const EXTRA_STORAGE_ALLOW = new Set(["nihongo:pitchMode", "booksOpenGroup", "courseMapOpenPart"]);
+  const RECOGNIZED_STATE_KEYS = [
+    "masteredHira", "masteredKata", "masteredVocab", "masteredGrammar",
+    "masteredKanji", "wrong", "srs", "bestQuiz", "quizCount", "notes",
+    "speechRate", "speechVoice", "speechEngine", "readLessons", "answerStats",
+    "mockSettled", "favorites", "readingDone", "_backupMeta"
+  ];
+  function isAllowedExtraKey(k) {
+    return EXTRA_STORAGE_ALLOW.has(k) || /^nihongo:mock:(n[1-5]):01:v1$/.test(k);
+  }
+  function collectExtraStorage() {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && isAllowedExtraKey(k)) {
+          const val = localStorage.getItem(k);
+          if (val != null) out[k] = val;
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+  function validateBackupPayload(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, reason: "備份檔案必須係 JSON 物件。" };
+    }
+    const hasKey = RECOGNIZED_STATE_KEYS.some((k) => Object.prototype.hasOwnProperty.call(parsed, k));
+    if (!hasKey) {
+      return { ok: false, reason: "檔案內搵唔到任何有效嘅學習進度欄位。" };
+    }
+    return { ok: true };
+  }
+
   document.getElementById("exportDataBtn")?.addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const exportedAt = new Date().toISOString();
+    const payload = {
+      ...state,
+      _backupMeta: { schema: 2, appVer: APP_VER, exportedAt },
+      _extraStorage: collectExtraStorage()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
-    const dt = new Date().toISOString().slice(0, 10);
+    const dt = exportedAt.slice(0, 10);
     a.href = URL.createObjectURL(blob);
     a.download = `nihongo-progress-${dt}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    showToast("已匯出進度備份檔案！");
+    try { localStorage.setItem("nihongo:lastBackupAt", exportedAt); } catch (e) {}
+    renderProgress();
+    showToast("已匯出完整進度備份檔案！");
   });
 
   const importInput = document.getElementById("importFileInput");
@@ -5262,8 +5371,28 @@
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || "{}"));
+        const parsed = JSON.parse(String(reader.result || ""));
+        const check = validateBackupPayload(parsed);
+        if (!check.ok) {
+          showToast(check.reason || "備份檔案格式不正確，無法匯入。");
+          importInput.value = "";
+          return;
+        }
         state = window.normalizeState(parsed);
+        if (parsed._extraStorage && typeof parsed._extraStorage === "object" && !Array.isArray(parsed._extraStorage)) {
+          for (const [k, v] of Object.entries(parsed._extraStorage)) {
+            if (isAllowedExtraKey(k) && typeof v === "string") {
+              try { localStorage.setItem(k, v); } catch (_) {}
+            }
+          }
+          try {
+            const pm = localStorage.getItem("nihongo:pitchMode");
+            if (pm && ["line", "number", "color", "off"].includes(pm)) {
+              pitchMode = pm;
+              if (pitchModeSelect) pitchModeSelect.value = pm;
+            }
+          } catch (_) {}
+        }
         if (notesEl) notesEl.value = state.notes || "";
         syncVoiceUI();
         if (engineSelect) engineSelect.value = state.speechEngine || "system";
@@ -5273,7 +5402,10 @@
         renderKanaGrid();
         refreshVocab(false);
         refreshGrammar(false);
+        if (kanjiData) refreshKanji();
+        if (typeof refreshBooks === "function") refreshBooks();
         rebuildFlashcards(false);
+        renderProgress();
         showToast("成功匯入學習進度！");
       } catch (err) {
         showToast("備份檔案格式不正確，無法匯入。");
@@ -5296,6 +5428,7 @@
     refreshVocab(true);
     refreshGrammar(true);
     if (kanjiData) refreshKanji();
+    if (typeof refreshBooks === "function") refreshBooks();
     rebuildFlashcards(false);
     resetModal?.classList.remove("open");
     showToast("已重設所有學習進度。");
