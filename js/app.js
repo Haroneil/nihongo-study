@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.3";
+  const APP_VER = "v3.14.4";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.22";
@@ -900,20 +900,28 @@
     }
 
     const q = vocabQuery.trim().toLowerCase().replace(/^#/, "");
+    const favSet = new Set(state.favorites || []);
     const all = getCombinedVocab(vocabLevel);
     vocabFiltered = all.filter((v) => {
+      if (vocabFavOnly && !favSet.has(`vocab:${v.id}`)) return false;
       if (vocabCat !== "all") {
         const matchCat = v.cat === vocabCat || (Array.isArray(v.cats) && v.cats.includes(vocabCat));
         if (!matchCat) return false;
       }
       if (!q) return true;
+      const exHit = Array.isArray(v.ex) && v.ex.some((ex) => {
+        const jp = ex && ex[0] ? stripRuby(ex[0]).toLowerCase() : "";
+        const zh = ex && ex[1] ? String(ex[1]).toLowerCase() : "";
+        return jp.includes(q) || zh.includes(q);
+      });
       return (
         (v.jp && v.jp.toLowerCase().includes(q)) ||
         (v.kana && v.kana.toLowerCase().includes(q)) ||
         (v.romaji && v.romaji.toLowerCase().includes(q)) ||
         (v.meaning && v.meaning.toLowerCase().includes(q)) ||
         (v.en && v.en.toLowerCase().includes(q)) ||
-        (Array.isArray(v.tags) && v.tags.some((t) => t.toLowerCase().includes(q)))
+        (Array.isArray(v.tags) && v.tags.some((t) => t.toLowerCase().includes(q))) ||
+        exHit
       );
     });
 
@@ -925,6 +933,7 @@
     const total = vocabFiltered.length;
     const slice = vocabFiltered.slice(0, vocabShown);
     const masSet = new Set(state.masteredVocab);
+    const favSet = new Set(state.favorites || []);
 
     if (countEl) {
       countEl.textContent =
@@ -947,6 +956,7 @@
     grid.innerHTML = slice
       .map((v) => {
         const isMas = masSet.has(v.id);
+        const isFav = favSet.has(`vocab:${v.id}`);
         const posLabel = v.pos ? POS_LABELS[v.pos] || v.pos : "";
         const showNote = v.note && v.note !== "日常用語" ? v.note : "";
         const exHtml = Array.isArray(v.ex) && v.ex.length
@@ -978,6 +988,7 @@
             </div>
             <div class="vocab-actions">
               <button type="button" class="icon-btn" data-speak="${esc(cleanVocabSpeak(v))}">🔊 發音</button>
+              <button type="button" class="icon-btn ${isFav ? "learned" : ""}" data-fav-vocab="${esc(v.id)}">${isFav ? "★ 已收藏" : "☆ 收藏"}</button>
               <button type="button" class="icon-btn ${state.srs && state.srs[`vocab:${v.id}`] ? "learned" : ""}" data-srs-vocab="${esc(v.id)}">${state.srs && state.srs[`vocab:${v.id}`] ? "✓ 已入複習" : "＋ 複習"}</button>
               <button type="button" class="icon-btn ${isMas ? "learned" : ""}" data-master-vocab="${esc(v.id)}">${isMas ? "✓ 已掌握" : "標記掌握"}</button>
             </div>
@@ -1021,6 +1032,37 @@
     vocabSeed = Math.random();
     refreshVocab(true);
   });
+  let vocabFavOnly = false;
+  document.getElementById("vocabFavOnlyBtn")?.addEventListener("click", (e) => {
+    vocabFavOnly = !vocabFavOnly;
+    const btn = e.currentTarget;
+    btn.classList.toggle("learned", vocabFavOnly);
+    btn.setAttribute("aria-pressed", String(vocabFavOnly));
+    btn.textContent = vocabFavOnly ? "★ 只看收藏" : "☆ 只看收藏";
+    refreshVocab(true);
+  });
+  document.getElementById("vocabAnkiExportBtn")?.addEventListener("click", () => {
+    const favSet = new Set(state.favorites || []);
+    const list = vocabFavOnly
+      ? vocabFiltered
+      : vocabFiltered.length > 0 && vocabQuery.trim()
+      ? vocabFiltered
+      : favSet.size > 0
+      ? getCombinedVocab("ALL").filter((v) => favSet.has(`vocab:${v.id}`))
+      : vocabFiltered.slice(0, 500);
+    if (!list.length) {
+      showToast("未有可匯出嘅詞彙，請先搜尋或收藏詞彙。");
+      return;
+    }
+    const items = list.map((v) => ({
+      front: v.jp || "",
+      reading: [v.kana || "", v.romaji || ""].filter(Boolean).join(" · "),
+      meaning: [v.meaning || "", v.en || ""].filter(Boolean).join("<br>"),
+      example: Array.isArray(v.ex) && v.ex[0] ? `${renderRuby(v.ex[0][0] || "")}${v.ex[0][1] ? "<br>" + esc(v.ex[0][1]) : ""}` : "",
+      tags: ["nihongo", v.level ? `JLPT_${v.level}` : "", v.cat || ""].filter(Boolean).join(" ")
+    }));
+    exportAnkiTsv(items, `nihongo-anki-vocab-${todayStr()}.tsv`);
+  });
   document.getElementById("vocabShuffleBtn")?.addEventListener("click", () => {
     vocabSeed = Math.random();
     const sel = document.getElementById("vocabSortSelect");
@@ -1057,6 +1099,22 @@
       if (searchInput) searchInput.value = tag;
       vocabQuery = tag;
       refreshVocab(true);
+      return;
+    }
+    const favBtn = e.target.closest("[data-fav-vocab]");
+    if (favBtn) {
+      const id = favBtn.dataset.favVocab;
+      const key = `vocab:${id}`;
+      state.favorites = Array.isArray(state.favorites) ? state.favorites : [];
+      const idx = state.favorites.indexOf(key);
+      const nowFav = idx < 0;
+      if (nowFav) state.favorites.push(key);
+      else state.favorites.splice(idx, 1);
+      favBtn.classList.toggle("learned", nowFav);
+      favBtn.textContent = nowFav ? "★ 已收藏" : "☆ 收藏";
+      saveState();
+      showToast(nowFav ? "已加入收藏！" : "已取消收藏");
+      if (vocabFavOnly && !nowFav) refreshVocab(false);
       return;
     }
     const srsBtn = e.target.closest("[data-srs-vocab]");
@@ -5560,6 +5618,339 @@
     rebuildFlashcards(false);
     resetModal?.classList.remove("open");
     showToast("已重設所有學習進度。");
+  });
+
+  // ---- Global Search, Favorites & Anki TSV Export ----
+  function tsvCell(s) {
+    return String(s == null ? "" : s).replace(/\t/g, " ").replace(/\r?\n/g, "<br>").trim();
+  }
+  function exportAnkiTsv(items, filename) {
+    if (!items || !items.length) {
+      showToast("未有可匯出嘅項目。");
+      return;
+    }
+    const lines = [
+      "#separator:tab",
+      "#html:true",
+      "#tags column:5",
+      ...items.map((it) =>
+        [tsvCell(it.front), tsvCell(it.reading), tsvCell(it.meaning), tsvCell(it.example), tsvCell(it.tags || "nihongo")].join("\t")
+      )
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/tab-separated-values;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename || `nihongo-anki-${todayStr()}.tsv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    showToast(`已匯出 ${items.length} 張 Anki 卡片 (.tsv)！`);
+  }
+
+  let gsScope = "all";
+  let gsLastResults = [];
+  let gsLoading = false;
+  let readingDataCache = null;
+
+  function openGlobalSearch() {
+    const modal = document.getElementById("globalSearchModal");
+    if (!modal) return;
+    modal.classList.add("open");
+    const inp = document.getElementById("gsInput");
+    setTimeout(() => inp?.focus(), 60);
+    runGlobalSearch();
+  }
+  function closeGlobalSearch() {
+    document.getElementById("globalSearchModal")?.classList.remove("open");
+  }
+  function toggleFavKey(key) {
+    state.favorites = Array.isArray(state.favorites) ? state.favorites : [];
+    const idx = state.favorites.indexOf(key);
+    const added = idx < 0;
+    if (added) state.favorites.push(key);
+    else state.favorites.splice(idx, 1);
+    saveState();
+    return added;
+  }
+
+  async function ensureAllForGlobalSearch() {
+    if (gsLoading) return;
+    gsLoading = true;
+    try {
+      await Promise.allSettled([
+        ensureVocab("ALL"),
+        ensureGrammar("ALL"),
+        typeof ensureVerbs === "function" ? ensureVerbs() : Promise.resolve(),
+        typeof ensureKanji === "function" ? ensureKanji() : Promise.resolve(),
+        readingDataCache ? Promise.resolve() : fetchJSON("./data/reading.json").then((d) => { readingDataCache = d; }).catch(() => { readingDataCache = []; })
+      ]);
+    } finally {
+      gsLoading = false;
+    }
+  }
+
+  async function runGlobalSearch() {
+    const box = document.getElementById("gsResults");
+    const st = document.getElementById("gsStatus");
+    const inp = document.getElementById("gsInput");
+    if (!box || !inp) return;
+    const rawQ = inp.value.trim();
+    const q = rawQ.toLowerCase().replace(/^#/, "");
+    const favSet = new Set(state.favorites || []);
+
+    if (!q && gsScope !== "fav") {
+      gsLastResults = [];
+      if (st) st.textContent = "輸入關鍵字即時搜尋中文意思、romaji、假名、漢字、英文或例句內容（亦可按 / 快速開啟）。";
+      box.innerHTML = "";
+      return;
+    }
+
+    if (st) st.textContent = "搜尋資料載入中…";
+    await ensureAllForGlobalSearch();
+
+    const hits = [];
+    const MAX_PER = gsScope === "all" ? 30 : 120;
+
+    // Vocab
+    if (gsScope === "all" || gsScope === "vocab" || gsScope === "fav") {
+      let c = 0;
+      for (const v of getCombinedVocab("ALL")) {
+        const fKey = `vocab:${v.id}`;
+        if (gsScope === "fav" && !favSet.has(fKey)) continue;
+        if (q) {
+          const exHit = Array.isArray(v.ex) && v.ex.some((ex) => {
+            const jp = ex && ex[0] ? stripRuby(ex[0]).toLowerCase() : "";
+            const zh = ex && ex[1] ? String(ex[1]).toLowerCase() : "";
+            return jp.includes(q) || zh.includes(q);
+          });
+          const ok =
+            (v.jp && v.jp.toLowerCase().includes(q)) ||
+            (v.kana && v.kana.toLowerCase().includes(q)) ||
+            (v.romaji && v.romaji.toLowerCase().includes(q)) ||
+            (v.meaning && v.meaning.toLowerCase().includes(q)) ||
+            (v.en && v.en.toLowerCase().includes(q)) ||
+            (Array.isArray(v.tags) && v.tags.some((t) => t.toLowerCase().includes(q))) ||
+            exHit;
+          if (!ok) continue;
+        }
+        hits.push({
+          kind: "vocab", fKey, badge: `詞彙・${v.level}`, tab: "vocab", level: v.level,
+          title: v.jp || "", sub: [v.kana, v.romaji].filter(Boolean).join(" · "),
+          meaning: [v.meaning, v.en].filter(Boolean).join(" — "),
+          ex: Array.isArray(v.ex) && v.ex[0] ? `${stripRuby(v.ex[0][0] || "")}${v.ex[0][1] ? " / " + v.ex[0][1] : ""}` : "",
+          anki: {
+            front: v.jp || "",
+            reading: [v.kana, v.romaji].filter(Boolean).join(" · "),
+            meaning: [v.meaning, v.en].filter(Boolean).join("<br>"),
+            example: Array.isArray(v.ex) && v.ex[0] ? `${renderRuby(v.ex[0][0] || "")}${v.ex[0][1] ? "<br>" + esc(v.ex[0][1]) : ""}` : "",
+            tags: `nihongo vocab ${v.level ? "JLPT_" + v.level : ""}`
+          }
+        });
+        c++;
+        if (c >= MAX_PER) break;
+      }
+    }
+
+    // Grammar
+    if (gsScope === "all" || gsScope === "grammar" || gsScope === "fav") {
+      let c = 0;
+      for (const g of getCombinedGrammar("ALL")) {
+        const fKey = `grammar:${g.id}`;
+        if (gsScope === "fav" && !favSet.has(fKey)) continue;
+        if (q) {
+          const exArr = Array.isArray(g.ex) ? g.ex : [];
+          const exHit = exArr.some((ex) => {
+            if (!ex) return false;
+            const jp = stripRuby(ex.jp || ex[0] || "").toLowerCase();
+            const zh = String(ex.zh || ex[1] || "").toLowerCase();
+            const rm = String(ex.romaji || "").toLowerCase();
+            return jp.includes(q) || zh.includes(q) || rm.includes(q);
+          });
+          const ok =
+            (g.pattern && g.pattern.toLowerCase().includes(q)) ||
+            (g.meaning && g.meaning.toLowerCase().includes(q)) ||
+            (g.form && g.form.toLowerCase().includes(q)) ||
+            (g.exJp && g.exJp.toLowerCase().includes(q)) ||
+            (g.exRomaji && g.exRomaji.toLowerCase().includes(q)) ||
+            (g.exZh && g.exZh.toLowerCase().includes(q)) ||
+            exHit;
+          if (!ok) continue;
+        }
+        const firstEx = Array.isArray(g.ex) && g.ex[0] ? g.ex[0] : null;
+        hits.push({
+          kind: "grammar", fKey, badge: `文法・${g.level}`, tab: "grammar", level: g.level,
+          title: g.pattern || "", sub: g.form || "", meaning: g.meaning || "",
+          ex: firstEx ? `${stripRuby(firstEx.jp || firstEx[0] || "")}${firstEx.zh || firstEx[1] ? " / " + (firstEx.zh || firstEx[1]) : ""}` : (g.exJp || ""),
+          anki: {
+            front: g.pattern || "",
+            reading: g.form || "",
+            meaning: g.meaning || "",
+            example: firstEx ? `${renderRuby(firstEx.jp || firstEx[0] || "")}<br>${esc(firstEx.zh || firstEx[1] || "")}` : esc(g.exJp || ""),
+            tags: `nihongo grammar ${g.level ? "JLPT_" + g.level : ""}`
+          }
+        });
+        c++;
+        if (c >= MAX_PER) break;
+      }
+    }
+
+    // Verbs
+    if ((gsScope === "all" || gsScope === "verb" || gsScope === "fav") && Array.isArray(typeof verbsData !== "undefined" ? verbsData : null)) {
+      let c = 0;
+      for (const v of verbsData) {
+        const fKey = `verb:${v.dict || v.reading}`;
+        if (gsScope === "fav" && !favSet.has(fKey)) continue;
+        if (q) {
+          const ok =
+            (v.dict && v.dict.toLowerCase().includes(q)) ||
+            (v.reading && v.reading.toLowerCase().includes(q)) ||
+            (v.m && v.m.toLowerCase().includes(q)) ||
+            (v.en && v.en.toLowerCase().includes(q));
+          if (!ok) continue;
+        }
+        hits.push({
+          kind: "verb", fKey, badge: `動詞・${v.level || ""}`, tab: "verbs", level: v.level || "",
+          title: v.dict || "", sub: v.reading || "", meaning: v.m || v.en || "", ex: "",
+          anki: {
+            front: v.dict || "",
+            reading: v.reading || "",
+            meaning: v.m || v.en || "",
+            example: "",
+            tags: `nihongo verb ${v.level ? "JLPT_" + v.level : ""}`
+          }
+        });
+        c++;
+        if (c >= MAX_PER) break;
+      }
+    }
+
+    // Kanji
+    if ((gsScope === "all" || gsScope === "kanji" || gsScope === "fav") && Array.isArray(kanjiData)) {
+      let c = 0;
+      for (const k of kanjiData) {
+        const fKey = `kanji:${k.c}`;
+        if (gsScope === "fav" && !favSet.has(fKey)) continue;
+        if (q) {
+          const ok =
+            (k.c && k.c.includes(q)) ||
+            (k.m && k.m.toLowerCase().includes(q)) ||
+            (k.on && k.on.toLowerCase().includes(q)) ||
+            (k.kun && k.kun.toLowerCase().includes(q)) ||
+            (k.r && k.r.toLowerCase().includes(q));
+          if (!ok) continue;
+        }
+        hits.push({
+          kind: "kanji", fKey, badge: `漢字・${k.level || ""}`, tab: "kanji", level: k.level || "",
+          title: k.c || "", sub: [k.on ? `音:${k.on}` : "", k.kun ? `訓:${k.kun}` : ""].filter(Boolean).join(" "),
+          meaning: k.m || "", ex: "",
+          anki: {
+            front: k.c || "",
+            reading: [k.on ? `音:${k.on}` : "", k.kun ? `訓:${k.kun}` : ""].filter(Boolean).join(" "),
+            meaning: k.m || "",
+            example: "",
+            tags: `nihongo kanji ${k.level ? "JLPT_" + k.level : ""}`
+          }
+        });
+        c++;
+        if (c >= MAX_PER) break;
+      }
+    }
+
+    // Reading passages (Batch 4)
+    if ((gsScope === "all" || gsScope === "reading" || gsScope === "fav") && Array.isArray(readingDataCache)) {
+      for (const p of readingDataCache) {
+        const fKey = `reading:${p.id}`;
+        if (gsScope === "fav" && !favSet.has(fKey)) continue;
+        if (q) {
+          const txt = [p.title, ...(p.paragraphs || []).map((x) => stripRuby(x.jp) + " " + (x.zh || ""))].join(" ").toLowerCase();
+          if (!txt.includes(q)) continue;
+        }
+        hits.push({
+          kind: "reading", fKey, badge: `讀解・${p.level}`, tab: "reading", level: p.level,
+          title: stripRuby(p.title || ""), sub: p.genre || "", meaning: `${(p.questions || []).length} 題理解練習`, ex: "",
+          anki: { front: stripRuby(p.title || ""), reading: p.level || "", meaning: p.genre || "", example: "", tags: `nihongo reading JLPT_${p.level}` }
+        });
+      }
+    }
+
+    gsLastResults = hits;
+    if (st) st.textContent = hits.length ? `搵到 ${hits.length} 項結果${hits.length >= MAX_PER ? "（已截斷顯示前段）" : ""}。` : "搵唔到相符內容，試下換個關鍵字。";
+    box.innerHTML = hits.map((h) => {
+      const isFav = favSet.has(h.fKey);
+      return `
+        <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface);">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div style="min-width:0;">
+              <span class="jlpt-badge jlpt-${esc(h.level || "N5")}" style="font-size:11px; margin-right:6px;">${esc(h.badge)}</span>
+              <strong style="font-family:var(--font-jp); font-size:15px;">${esc(h.title)}</strong>
+              ${h.sub ? `<span style="font-size:12px; color:var(--text-muted); margin-left:6px;">${esc(h.sub)}</span>` : ""}
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button type="button" class="icon-btn ${isFav ? "learned" : ""}" data-gs-fav="${esc(h.fKey)}" style="min-height:28px; padding:2px 8px; font-size:12px;">${isFav ? "★" : "☆"}</button>
+              <button type="button" class="icon-btn" data-gs-jump="${esc(h.tab)}" data-gs-q="${esc(rawQ)}" style="min-height:28px; padding:2px 8px; font-size:12px;">前往</button>
+            </div>
+          </div>
+          ${h.meaning ? `<div style="font-size:13px; margin-top:4px;">${esc(h.meaning)}</div>` : ""}
+          ${h.ex ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${esc(h.ex)}</div>` : ""}
+        </div>`;
+    }).join("");
+  }
+
+  document.getElementById("openGlobalSearchBtn")?.addEventListener("click", openGlobalSearch);
+  document.getElementById("gsCloseBtn")?.addEventListener("click", closeGlobalSearch);
+  document.getElementById("globalSearchModal")?.addEventListener("click", (e) => {
+    if (e.target.id === "globalSearchModal") closeGlobalSearch();
+  });
+  document.getElementById("gsInput")?.addEventListener("input", debounce(() => runGlobalSearch(), 180));
+  document.getElementById("gsScopes")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-gscope]");
+    if (!btn) return;
+    gsScope = btn.dataset.gscope;
+    document.querySelectorAll("#gsScopes [data-gscope]").forEach((b) => b.classList.toggle("active", b === btn));
+    runGlobalSearch();
+  });
+  document.getElementById("gsAnkiBtn")?.addEventListener("click", () => {
+    exportAnkiTsv(gsLastResults.map((h) => h.anki), `nihongo-anki-${gsScope}-${todayStr()}.tsv`);
+  });
+  document.getElementById("gsResults")?.addEventListener("click", (e) => {
+    const fb = e.target.closest("[data-gs-fav]");
+    if (fb) {
+      const added = toggleFavKey(fb.dataset.gsFav);
+      fb.classList.toggle("learned", added);
+      fb.textContent = added ? "★" : "☆";
+      showToast(added ? "已加入收藏！" : "已取消收藏");
+      if (gsScope === "fav" && !added) runGlobalSearch();
+      return;
+    }
+    const jb = e.target.closest("[data-gs-jump]");
+    if (jb) {
+      const tab = jb.dataset.gsJump;
+      const q = jb.dataset.gsQ || "";
+      closeGlobalSearch();
+      const navBtn = document.querySelector(`#navTabs .nav-btn[data-tab="${tab}"]`);
+      navBtn?.click();
+      if (tab === "vocab" && q) {
+        const si = document.getElementById("vocabSearch");
+        if (si) si.value = q;
+        vocabQuery = q;
+        refreshVocab(true);
+      } else if (tab === "grammar" && q) {
+        const si = document.getElementById("grammarSearch");
+        if (si) si.value = q;
+        grammarQuery = q;
+        refreshGrammar(true);
+      }
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      openGlobalSearch();
+    } else if (e.key === "Escape") {
+      closeGlobalSearch();
+    }
   });
 
   // ---- Lazy Tab Activation ----

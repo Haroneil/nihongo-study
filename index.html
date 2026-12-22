@@ -1842,6 +1842,7 @@
       <div class="header-status">
         <span class="offline-pill" title="離線就緒"><span class="offline-dot"></span><span class="offline-pill-text">離線就緒</span></span>
         <span class="overall-progress-pill" id="overallProgressPill">總進度 0%</span>
+        <button class="install-header-btn" id="openGlobalSearchBtn" type="button" title="全站搜尋 (/)">🔍 搜尋</button>
         <button class="install-header-btn" id="openVoiceModalBtn" type="button" style="border-color:var(--accent); background:var(--accent-soft); color:var(--accent);">🔊 語音</button>
         <button class="install-header-btn" id="openInstallModalBtn" type="button">📲 安裝</button>
       </div>
@@ -1975,7 +1976,7 @@
       </div>
 
       <div class="search-row">
-        <input class="input-box" id="vocabSearch" type="search" placeholder="搜尋日文、假名、羅馬音、中文意思或標籤..." />
+        <input class="input-box" id="vocabSearch" type="search" placeholder="搜尋日文、假名、羅馬音、中文意思、例句內容或標籤..." />
       </div>
 
       <div class="cat-pills" id="vocabLevels">
@@ -2004,6 +2005,8 @@
           <option value="color">重音：顏色</option>
           <option value="off">重音：關閉</option>
         </select>
+        <button type="button" class="icon-btn" id="vocabFavOnlyBtn" aria-pressed="false">☆ 只看收藏</button>
+        <button type="button" class="icon-btn" id="vocabAnkiExportBtn" title="匯出目前結果（或全部收藏）為 Anki TSV">📤 匯出 Anki</button>
         <button type="button" class="icon-btn" id="vocabShuffleBtn">🔀 重新洗牌</button>
         <span class="count-text" id="vocabCount"></span>
       </div>
@@ -2448,6 +2451,31 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <!-- Global Search Modal -->
+  <div class="modal-backdrop" id="globalSearchModal" role="dialog" aria-modal="true" aria-label="全站搜尋">
+    <div class="modal-box" style="max-width:760px; width:95vw; max-height:86vh; display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h3 style="margin:0;">🔍 全站搜尋</h3>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn" id="gsAnkiBtn" style="min-height:32px; padding:4px 10px; font-size:12px;">📤 匯出 Anki (.tsv)</button>
+          <button type="button" class="btn" id="gsCloseBtn" style="min-height:32px; padding:4px 10px; font-size:12px;">關閉</button>
+        </div>
+      </div>
+      <input class="input-box" id="gsInput" type="search" placeholder="搜尋日文、假名、羅馬音、中文意思、英文、例句內容或標籤…" style="width:100%;" />
+      <div class="cat-pills" id="gsScopes" style="margin:0;">
+        <button type="button" class="cat-pill active" data-gscope="all">全部</button>
+        <button type="button" class="cat-pill" data-gscope="vocab">詞彙</button>
+        <button type="button" class="cat-pill" data-gscope="grammar">文法</button>
+        <button type="button" class="cat-pill" data-gscope="verb">動詞</button>
+        <button type="button" class="cat-pill" data-gscope="kanji">漢字</button>
+        <button type="button" class="cat-pill" data-gscope="reading">讀解</button>
+        <button type="button" class="cat-pill" data-gscope="fav">★ 收藏</button>
+      </div>
+      <div id="gsStatus" style="font-size:12px; color:var(--text-muted);">輸入關鍵字即時搜尋五級詞彙、文法、動詞、漢字同讀解篇章。</div>
+      <div id="gsResults" style="overflow-y:auto; flex:1; min-height:140px; max-height:54vh; display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
 
   <!-- Install / Add to Home Screen Modal -->
   <div class="modal-backdrop" id="installModal">
