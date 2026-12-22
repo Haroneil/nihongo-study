@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.2";
+  const APP_VER = "v3.14.3";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.22";
@@ -5099,59 +5099,128 @@
   window.renderProgress = renderProgress;
 
   // ---- Offline Packs Manager ----
-  const CORE_DATA_FILES = [
+  const CORE_BASE_FILES = [
     "./data/manifest.json",
     "./data/categories.json",
     "./data/kanji.json",
     "./data/kanjivg.json",
     "./data/verbs.json",
+    "./data/verb-examples.json",
     "./data/kana-words.json",
     "./data/pitch.json",
-    "./data/grammar_deep.json",
-    "./data/jlpt-mock/n1-01.json",
-    "./data/jlpt-mock/n5-01.json",
-    "./data/jlpt-mock/n4-01.json",
-    "./data/jlpt-mock/n3-01.json",
-    "./data/jlpt-mock/n2-01.json",
-    ...LEVELS.flatMap((lv) => {
-      const l = lv.toLowerCase();
-      return [`./data/vocab_${l}.json`, `./data/grammar_${l}.json`, `./data/exercises_${l}.json`];
-    })
+    "./data/grammar_deep.json"
   ];
+  const levelDataFiles = (lv) => {
+    const l = lv.toLowerCase();
+    return [
+      `./data/vocab_${l}.json`,
+      `./data/grammar_${l}.json`,
+      `./data/exercises_${l}.json`,
+      `./data/jlpt-mock/${l}-01.json`
+    ];
+  };
+  const CORE_DATA_FILES = [
+    ...CORE_BASE_FILES,
+    ...LEVELS.flatMap(levelDataFiles)
+  ];
+
+  async function topicGroupUrls(groupNames) {
+    const catalog = await fetchJSON("./topics/catalog.json");
+    const allow = new Set(groupNames);
+    const urls = ["./topics/catalog.json", "./topics/files.json"];
+    for (const item of catalog) {
+      if (allow.has(item.group) && item.url) {
+        urls.push(item.url.startsWith("./") ? item.url : "./" + item.url.replace(/^\/+/, ""));
+      }
+    }
+    return [...new Set(urls)];
+  }
 
   const PACK_DEFS = [
     {
-      id: "core-data",
-      title: "核心詞彙、文法、動詞、漢字與練習題",
-      desc: "約 6.9 MB · 涵蓋 21,651 詞彙、680 文法、92 深化專題、1,333 動詞、2,215 漢字及 7,292 練習題",
+      id: "core-base",
+      group: "核心與分級資料",
+      title: "基礎核心（漢字・筆順・動詞・重音・深化）",
+      desc: "分類、漢字、KanjiVG 筆順、動詞變化、高低重音及深化專題",
       cacheName: "nihongo-data-" + APP_VER,
+      removable: true,
+      getUrls: async () => CORE_BASE_FILES
+    },
+    ...LEVELS.map((lv) => ({
+      id: `level-${lv.toLowerCase()}`,
+      group: "核心與分級資料",
+      title: `${lv} 分級離線包`,
+      desc: `包含 ${lv} 詞彙、文法、練習題與 ${lv} 模擬試卷 01`,
+      cacheName: "nihongo-data-" + APP_VER,
+      removable: true,
+      getUrls: async () => levelDataFiles(lv)
+    })),
+    {
+      id: "core-data",
+      group: "核心與分級資料",
+      title: "全部核心資料（一鍵下載）",
+      desc: "涵蓋基礎核心及 N5–N1 全部詞彙、文法、練習題與模擬試卷",
+      cacheName: "nihongo-data-" + APP_VER,
+      removable: false,
       getUrls: async () => CORE_DATA_FILES
     },
     {
+      id: "topics-grammar",
+      group: "延伸教材冊（分段下載）",
+      title: "文法與組句・詞語比較專題冊",
+      desc: "文法詳解、助詞、動詞變化、敬語及近義詞比較表（45 冊）",
+      cacheName: "nihongo-packs-v1",
+      removable: true,
+      getUrls: async () => topicGroupUrls(["文法與組句", "詞語比較"])
+    },
+    {
+      id: "topics-daily",
+      group: "延伸教材冊（分段下載）",
+      title: "生活口語・應用・日本生活課堂",
+      desc: "生活會話、旅行點餐、閱讀與練習及文化課堂（36 冊）",
+      cacheName: "nihongo-packs-v1",
+      removable: true,
+      getUrls: async () => topicGroupUrls(["生活口語", "生活應用", "日本生活課堂", "閱讀與練習"])
+    },
+    {
+      id: "topics-vocab",
+      group: "延伸教材冊（分段下載）",
+      title: "分類生字・五十音・發音與書寫",
+      desc: "主題分類詞彙、五十音綜合詞彙及發音書寫專題（45 冊）",
+      cacheName: "nihongo-packs-v1",
+      removable: true,
+      getUrls: async () => topicGroupUrls(["分類生字", "五十音綜合詞彙", "發音與書寫"])
+    },
+    {
+      id: "topics",
+      group: "延伸教材冊（分段下載）",
+      title: "全部延伸教材冊（一鍵下載）",
+      desc: "約 37.3 MB · 全部 126 冊專題冊及目錄索引（保留 reader 快取）",
+      cacheName: "nihongo-packs-v1",
+      prefix: "/topics/",
+      removable: true,
+      getUrls: async () => {
+        const files = await fetchJSON("./topics/files.json");
+        return ["./topics/files.json", ...files.map((f) => "./topics/" + f)];
+      }
+    },
+    {
       id: "speech",
+      group: "離線語音",
       title: "離線日語語音包（Open JTalk 合成引擎）",
       desc: "約 24.2 MB · 無系統日文語音或完全離線時仍可自然朗讀日語及音調示範",
       cacheName: "nihongo-packs-v1",
       prefix: "/speech/",
+      removable: true,
       getUrls: async () => {
         const files = await fetchJSON("./speech/files.json");
         return ["./speech/files.json", ...files.map((f) => "./speech/" + f)];
-      }
-    },
-    {
-      id: "topics",
-      title: "離線延伸教材冊（全部專題冊）",
-      desc: "約 37.3 MB · 包含生活會話、助詞指南、近義詞比較、讀解聆聽等完整專題冊",
-      cacheName: "nihongo-packs-v1",
-      prefix: "/topics/",
-      getUrls: async () => {
-        const files = await fetchJSON("./topics/files.json");
-        return ["./topics/files.json", ...files.map((f) => "./topics/" + f)];
       }
     }
   ];
 
   const packBusy = {};
+  const packAbort = {};
 
   async function updateStorageEstimate() {
     const infoEl = document.getElementById("storageInfo");
@@ -5194,7 +5263,7 @@
       return;
     }
 
-    const rows = await Promise.all(
+    const rendered = await Promise.all(
       PACK_DEFS.map(async (pk) => {
         let urls = [];
         try {
@@ -5202,42 +5271,65 @@
         } catch (e) {}
         const cached = urls.length ? await countCachedUrls(pk.cacheName, urls) : 0;
         const done = urls.length > 0 && cached >= urls.length;
+        const pct = urls.length ? Math.round((cached / urls.length) * 100) : 0;
         const statusText = urls.length
           ? done
             ? `✓ 已完整快取（${cached}/${urls.length} 檔案）`
             : cached > 0
-            ? `已快取部分（${cached}/${urls.length} 檔案）`
+            ? `已快取部分（${cached}/${urls.length} 檔案 · ${pct}%）`
             : "尚未下載"
           : "連線後可檢查檔案清單";
 
-        return `
-          <div class="pack-item" data-pack-row="${pk.id}">
-            <div>
-              <div class="t">${esc(pk.title)}</div>
-              <div class="d">${esc(pk.desc)}</div>
-              <div class="d" id="packStatus-${pk.id}" style="margin-top:2px; color:${done ? "var(--success)" : "var(--text-muted)"}; font-weight:600;">${esc(statusText)}</div>
-            </div>
-            <div class="pack-actions">
-              <button type="button" class="btn ${done ? "" : "btn-primary"}" data-pack-dl="${pk.id}" style="min-height:36px; padding:6px 12px; font-size:13px;">
-                ${done ? "↻ 重新驗證" : "⬇ 下載快取"}
-              </button>
-              ${
-                pk.prefix && cached > 0
-                  ? `<button type="button" class="btn" data-pack-rm="${pk.id}" style="min-height:36px; padding:6px 12px; font-size:13px; color:#dc2626;">清除</button>`
-                  : ""
-              }
-            </div>
-          </div>`;
+        return {
+          group: pk.group || "其他",
+          html: `
+            <div class="pack-item" data-pack-row="${pk.id}">
+              <div style="flex:1; min-width:0;">
+                <div class="t">${esc(pk.title)}</div>
+                <div class="d">${esc(pk.desc)}</div>
+                <div class="d" id="packStatus-${pk.id}" style="margin-top:2px; color:${done ? "var(--success)" : "var(--text-muted)"}; font-weight:600;">${esc(statusText)}</div>
+                <div class="progress-track" style="margin-top:6px; max-width:280px;"><div class="progress-fill" id="packBar-${pk.id}" style="width:${pct}%"></div></div>
+              </div>
+              <div class="pack-actions">
+                <button type="button" class="btn ${done ? "" : "btn-primary"}" data-pack-dl="${pk.id}" style="min-height:36px; padding:6px 12px; font-size:13px;">
+                  ${done ? "↻ 重新驗證" : "⬇ 下載"}
+                </button>
+                ${
+                  pk.removable && cached > 0
+                    ? `<button type="button" class="btn" data-pack-rm="${pk.id}" style="min-height:36px; padding:6px 12px; font-size:13px; color:#dc2626;">清除</button>`
+                    : ""
+                }
+              </div>
+            </div>`
+        };
       })
     );
 
-    box.innerHTML = rows.join("");
+    let lastGroup = "";
+    const groupedHtml = [];
+    for (const r of rendered) {
+      if (r.group !== lastGroup) {
+        lastGroup = r.group;
+        groupedHtml.push(`<div style="font-size:12px; font-weight:800; color:var(--primary); margin:12px 0 4px; letter-spacing:.03em;">${esc(r.group)}</div>`);
+      }
+      groupedHtml.push(r.html);
+    }
+
+    box.innerHTML = groupedHtml.join("");
     updateStorageEstimate();
   }
 
   document.getElementById("packList")?.addEventListener("click", async (e) => {
     const dlBtn = e.target.closest("[data-pack-dl]");
     const rmBtn = e.target.closest("[data-pack-rm]");
+    const cancelBtn = e.target.closest("[data-pack-cancel]");
+
+    if (cancelBtn) {
+      const id = cancelBtn.dataset.packCancel;
+      packAbort[id] = true;
+      cancelBtn.disabled = true;
+      return;
+    }
 
     if (dlBtn) {
       const id = dlBtn.dataset.packDl;
@@ -5245,8 +5337,20 @@
       const pk = PACK_DEFS.find((x) => x.id === id);
       if (!pk) return;
       packBusy[id] = true;
+      packAbort[id] = false;
       dlBtn.disabled = true;
+      const actions = dlBtn.parentElement;
+      const cancelEl = document.createElement("button");
+      cancelEl.type = "button";
+      cancelEl.className = "btn";
+      cancelEl.dataset.packCancel = id;
+      cancelEl.style.cssText = "min-height:36px; padding:6px 10px; font-size:12px;";
+      cancelEl.textContent = "取消";
+      actions?.appendChild(cancelEl);
+
       const stEl = document.getElementById(`packStatus-${id}`);
+      const barEl = document.getElementById(`packBar-${id}`);
+      let failed = 0;
       try {
         const urls = await pk.getUrls();
         const cache = await caches.open(pk.cacheName);
@@ -5254,24 +5358,37 @@
         const CONCURRENCY = 4;
         let cursor = 0;
         async function worker() {
-          while (cursor < urls.length) {
+          while (cursor < urls.length && !packAbort[id]) {
             const u = urls[cursor++];
-            const existing = await cache.match(u);
-            if (!existing) {
-              const res = await fetch(u, { cache: "no-cache" });
-              if (!res.ok) throw new Error("HTTP " + res.status);
-              await cache.put(u, res);
+            try {
+              const existing = await cache.match(u);
+              if (!existing) {
+                const res = await fetch(u, { cache: "no-cache" });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                await cache.put(u, res);
+              }
+            } catch (err) {
+              failed += 1;
             }
             done += 1;
-            if (stEl) stEl.textContent = `下載快取中… ${done} / ${urls.length}`;
+            const pct = urls.length ? Math.round((done / urls.length) * 100) : 0;
+            if (stEl) stEl.textContent = `下載快取中… ${done} / ${urls.length}` + (failed ? `（失敗 ${failed}）` : "");
+            if (barEl) barEl.style.width = `${pct}%`;
           }
         }
         await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
-        showToast(`「${pk.title}」已準備好離線使用！`);
+        if (packAbort[id]) {
+          showToast(`已取消「${pk.title}」下載，已快取嘅檔案會保留（可隨時續傳）。`);
+        } else if (failed > 0) {
+          showToast(`「${pk.title}」有 ${failed} 個檔案下載失敗，請再按下載重試。`);
+        } else {
+          showToast(`「${pk.title}」已準備好離線使用！`);
+        }
       } catch (err) {
         showToast("下載中途發生錯誤，請確認網路連線後重試。");
       } finally {
         packBusy[id] = false;
+        packAbort[id] = false;
         renderPacks();
       }
       return;
@@ -5280,17 +5397,28 @@
     if (rmBtn) {
       const id = rmBtn.dataset.packRm;
       const pk = PACK_DEFS.find((x) => x.id === id);
-      if (!pk || !pk.prefix) return;
+      if (!pk || !pk.removable) return;
       try {
         const cache = await caches.open(pk.cacheName);
-        const keys = await cache.keys();
-        await Promise.all(
-          keys
-            .filter((req) => new URL(req.url).pathname.includes(pk.prefix))
-            .map((req) => cache.delete(req))
-        );
-        showToast("已清除該離線資料包快取。");
-      } catch (err) {}
+        if (pk.prefix) {
+          const keys = await cache.keys();
+          await Promise.all(
+            keys
+              .filter((req) => new URL(req.url).pathname.includes(pk.prefix))
+              .map((req) => cache.delete(req))
+          );
+        } else {
+          const urls = await pk.getUrls();
+          await Promise.all(
+            urls
+              .filter((u) => !/\/(catalog|files|installed)\.json$/.test(u))
+              .map((u) => cache.delete(u))
+          );
+        }
+        showToast("已清除該分段離線包快取。");
+      } catch (err) {
+        showToast("清除快取時發生錯誤。");
+      }
       renderPacks();
     }
   });
