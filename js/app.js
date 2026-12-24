@@ -2,10 +2,10 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.8";
+  const APP_VER = "v3.14.9";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.22";
+  const APP_VERSION = "2026.12.24";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -5254,7 +5254,7 @@
       id: "topics",
       group: "延伸教材冊（分段下載）",
       title: "全部延伸教材冊（一鍵下載）",
-      desc: "約 37.3 MB · 全部 126 冊專題冊及目錄索引（保留 reader 快取）",
+      desc: "約 37.4 MB · 全部 127 冊專題冊及目錄索引（保留 reader 快取）",
       cacheName: "nihongo-packs-v1",
       prefix: "/topics/",
       removable: true,

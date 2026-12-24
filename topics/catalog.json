@@ -1071,6 +1071,15 @@
   "bytes": 14408
  },
  {
+  "id": "japanese-festivals",
+  "title": "日本節日｜用語・生字・禁忌",
+  "group": "生活應用",
+  "levels": "N4–N3",
+  "count": 12,
+  "url": "japanese-festivals.json",
+  "bytes": 59358
+ },
+ {
   "id": "daily-life-words",
   "title": "生活日語單字｜場景必備",
   "group": "生活應用",
