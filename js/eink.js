@@ -1,4 +1,4 @@
-/* E-ink mode (v3.14.10): black-and-white, large type/targets, no motion.
+/* E-ink mode (v3.14.11): black-and-white, large type/targets, no motion.
    Loaded synchronously in <head> on every page so the saved preference is
    applied before first paint (no colour flash on BOOX / e-readers).
    Preference key follows the existing "nihongo:<name>" localStorage pattern. */
@@ -14,6 +14,7 @@
   var css = [
     /* Palette: pure black on white; every colour variable collapses to B/W */
     "html.eink{--bg:#fff;--surface:#fff;--surface-soft:#fff;--surface-2:#fff;",
+    "--surface-alt:#fff;--bar-bg:#fff;",
     "--text:#000;--text-muted:#000;--primary:#000;--primary-hover:#000;",
     "--primary-soft:#fff;--accent:#000;--accent-soft:#fff;--success:#000;",
     "--success-soft:#fff;--warning:#000;--warning-soft:#fff;--border:#000;",
@@ -30,7 +31,28 @@
     "html.eink p,html.eink li,html.eink .panel-desc,html.eink .card{font-size:1.06rem}",
     "html.eink ruby rt{font-size:.74em!important;color:#000!important;font-weight:700}",
     "html.eink .panel-title{font-size:1.5rem}",
-    "html.eink a{color:#000;text-decoration:underline;text-underline-offset:3px}",
+    "html.eink a{color:#000!important;text-decoration:underline;text-underline-offset:3px}",
+    /* Hard-coded colours that bypass the variables (v3.14.11 sweep):
+       .tip-box is #1e3a8a navy on accent-soft, so it stayed blue on white;
+       the rest are amber/green tints, inline red text and JS-set colours. */
+    "html.eink .tip-box{background:#fff!important;color:#000!important;",
+    "border:2px solid #000;text-decoration:underline;text-underline-offset:3px}",
+    "html.eink .kana-word-tag,html.eink .grammar-formnote,",
+    "html.eink .vocab-card.mastered,html.eink .grammar-card.mastered,",
+    "html.eink #mockExam .mock-evidence{background:#fff!important;color:#000!important;",
+    "border-color:#000!important}",
+    "html.eink .kana-cell.empty{border-color:#000!important}",
+    "html.eink #kanaQuizFb{color:#000!important}",
+    "html.eink #resetOpenModalBtn,html.eink button[data-pack-rm]{color:#000!important;",
+    "border-color:#000!important}",
+    "html.eink strong[style*='#dc2626']{color:#000!important}",
+    "html.eink button[data-ropt]{background:#fff!important;color:#000!important}",
+    "html.eink button[data-ropt][style*='rgba(22,163,74']{border:4px solid #000!important}",
+    "html.eink button[data-ropt][style*='rgba(220,38,38']{border:4px dashed #000!important}",
+    "html.eink #strokeSvg path{stroke:#000!important}",
+    "html.eink #strokeSvg line{stroke:#000!important;stroke-opacity:.35}",
+    "html.eink #strokeSvg text{fill:#000!important}",
+    "html.eink .toast,html.eink .mobile-fab-btn{background:#000!important;color:#fff!important}",
     /* Big tap targets everywhere, including inline-styled small buttons */
     "html.eink button,html.eink .btn,html.eink .nav-btn,html.eink .seg-btn,",
     "html.eink select,html.eink textarea,html.eink summary,",
@@ -38,7 +60,23 @@
     "html.eink [role='button']{min-height:48px!important;font-size:1rem!important;",
     "border:2px solid #000!important;background:#fff;color:#000;",
     "padding-top:10px!important;padding-bottom:10px!important}",
-    "html.eink .nav-inner,html.eink .toolbar,html.eink .quiz-options{gap:12px!important}",
+    "html.eink .toolbar,html.eink .quiz-options{gap:12px!important}",
+    /* Nav must wrap, never scroll sideways: at E-ink type sizes the single
+       overflow-x:auto row pushed right-hand items (e.g. 進度與離線設定)
+       off-screen on every page. Header/nav containers grow with the rows. */
+    "html.eink .app-header,html.eink .nav-bar{height:auto!important;",
+    "max-height:none!important;overflow:visible!important}",
+    "html.eink .header-inner{flex-wrap:wrap!important;height:auto!important;",
+    "max-height:none!important;overflow:visible!important;",
+    "max-width:100%;box-sizing:border-box}",
+    "html.eink .header-status{flex-wrap:wrap!important;max-width:100%}",
+    "html.eink .nav-inner{display:flex!important;flex-wrap:wrap!important;",
+    "overflow:visible!important;overflow-x:visible!important;gap:10px!important;",
+    "max-width:100%;box-sizing:border-box;height:auto!important;max-height:none!important}",
+    "html.eink .nav-btn{flex:0 1 auto;min-width:0;max-width:100%;",
+    "white-space:normal!important;text-align:center;justify-content:center}",
+    "html.eink #readerHeader,html.eink .reader-bottom-bar{flex-wrap:wrap!important;",
+    "height:auto!important;max-height:none!important;overflow:visible!important}",
     "html.eink .card,html.eink .stat-card,html.eink .flashcard{border:2px solid #000!important}",
     "html.eink .flashcard{transform:none!important}",
     "html.eink .progress-track{border:2px solid #000;background:#fff!important;height:14px}",
