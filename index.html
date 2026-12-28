@@ -1834,6 +1834,7 @@
     }
   </style>
   <link rel="manifest" href="./manifest.json" />
+  <script src="js/eink.js"></script>
 </head>
 <body>
   <header class="app-header">
@@ -1852,6 +1853,7 @@
         <button class="install-header-btn" id="openGlobalSearchBtn" type="button" title="全站搜尋 (/)">🔍 搜尋</button>
         <button class="install-header-btn" id="openVoiceModalBtn" type="button" style="border-color:var(--accent); background:var(--accent-soft); color:var(--accent);">🔊 語音</button>
         <button class="install-header-btn" id="openInstallModalBtn" type="button">📲 安裝</button>
+        <button class="install-header-btn eink-toggle-btn" type="button" data-eink-toggle aria-pressed="false" title="黑白大字、無動畫，啱 BOOX 等 E-ink 閱讀器">E-ink 模式：關</button>
       </div>
     </div>
   </header>
@@ -2380,6 +2382,12 @@
         <h3 style="margin:0 0 6px; font-size:16px;">🗺️ 弱點地圖</h3>
         <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">錯題按題型／教材冊分類、答題正確率（由 v3.2.3 起記錄）同 SRS 到期預測，幫你決定下一步學咩。</p>
         <div id="weakMapBody"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="margin:0 0 6px; font-size:16px;">E-ink 模式（BOOX 等電子墨水閱讀器）</h3>
+        <p style="margin:0 0 10px; font-size:14px; color:var(--text-muted);">開啟後全站變純黑白高對比、大字大掣、關閉動畫，模擬試卷計時只以分鐘顯示，減少殘影。設定會保存在這部裝置，離線一樣生效；關閉即回復原狀。</p>
+        <button class="btn eink-toggle-btn" type="button" data-eink-toggle aria-pressed="false">E-ink 模式：關</button>
       </div>
 
       <div class="card" style="margin-bottom:16px;">

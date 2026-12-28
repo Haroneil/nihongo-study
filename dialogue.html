@@ -177,6 +177,7 @@
       .example-label { min-width: 90px; }
     }
   </style>
+  <script src="js/eink.js"></script>
 </head>
 <body>
   <header class="app-header">
@@ -189,6 +190,7 @@
         </div>
       </a>
       <span class="offline-pill" title="離線就緒"><span class="offline-dot"></span>離線就緒</span>
+      <button type="button" class="seg-btn eink-toggle-btn" data-eink-toggle aria-pressed="false" title="黑白大字、無動畫，啱 BOOX 等 E-ink 閱讀器">E-ink 模式：關</button>
     </div>
   </header>
 
@@ -267,7 +269,7 @@
       b.querySelector(".zh").textContent = zh;
       row.append(b);
       document.getElementById("dlgLog").append(row);
-      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      row.scrollIntoView({ behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth", block: "nearest" });
     }
     function renderScenarios() {
       const grid = document.getElementById("scenarioGrid");
@@ -296,7 +298,7 @@
       document.getElementById("dlgRestartBtn").style.display = "none";
       updateScore();
       showStage();
-      document.getElementById("dialogueCard").scrollIntoView({ behavior: "smooth" });
+      document.getElementById("dialogueCard").scrollIntoView({ behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth" });
     }
     function updateScore() {
       document.getElementById("dlgScore").textContent = `得分 ${score}／${maxScore}`;
@@ -407,7 +409,7 @@
       const vBox = document.getElementById("longVariants");
       if (isNatural) {
         vBox.innerHTML = "<p class='panel-desc' style='margin:16px 0 8px;'>自然口語版：真人講法——省略、相槌、縮約、講到一半改口。店員保持自然禮貌，客人係です・ます崩し；正式場合要收返，唔好照搬啲縮略同拖尾。</p>";
-        document.getElementById("longCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("longCard").scrollIntoView({ behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth", block: "start" });
         return;
       }
       vBox.innerHTML = "<h4 style='margin:16px 0 8px;'>關鍵句：四種講法對照</h4>";
@@ -420,7 +422,7 @@
           (v.note ? `<p class="panel-desc" style="margin:8px 0 0;">${escHtml(v.note)}</p>` : "");
         vBox.append(card);
       }
-      document.getElementById("longCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("longCard").scrollIntoView({ behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth", block: "start" });
     }
     loadLong().catch(() => {});
 

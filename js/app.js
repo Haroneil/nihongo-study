@@ -2,10 +2,10 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.9";
+  const APP_VER = "v3.14.10";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
-  const APP_VERSION = "2026.12.24";
+  const APP_VERSION = "2026.12.28";
   const LEVELS = ["N5", "N4", "N3", "N2", "N1"];
   const VOCAB_PAGE = 60;
   const GRAMMAR_PAGE = 50;
@@ -881,7 +881,8 @@
     if (pitchMode === "off" || !pitchData || !window.PitchAccent) return "";
     const accents = pitchData[v.id];
     if (!accents) return "";
-    const h = window.PitchAccent.html(v.kana, accents, pitchMode);
+    const effMode = pitchMode === "color" && window.NihongoEink && window.NihongoEink.isOn() ? "line" : pitchMode;
+    const h = window.PitchAccent.html(v.kana, accents, effMode);
     return h ? `<div class="vocab-pitch">${h}</div>` : "";
   }
 
@@ -1012,6 +1013,14 @@
     vocabLevel = btn.dataset.level;
     document.querySelectorAll("#vocabLevels [data-level]").forEach((b) => b.classList.toggle("active", b === btn));
     refreshVocab(true);
+  });
+  window.addEventListener("nihongo:einkchange", () => {
+    // Pitch cards may have been rendered in colour mode; redraw as lines.
+    try { refreshVocab(false); } catch (e) {}
+    const tEl = document.getElementById("mockTimerText");
+    if (tEl && typeof mockDraft !== "undefined" && mockDraft && mockDraft.status === "in_progress") {
+      tEl.textContent = mockFormatDisplay(Math.max(0, (mockDraft.deadlineAt || Date.now()) - Date.now()));
+    }
   });
   const pitchModeSelect = document.getElementById("pitchModeSelect");
   if (pitchModeSelect) {
@@ -3243,9 +3252,9 @@
       // Land on the lesson itself, not the top of the (possibly very long) list.
       const lessonEl2 = document.getElementById("brLesson");
       if (lessonEl2 && typeof lessonEl2.scrollIntoView === "function") {
-        lessonEl2.scrollIntoView({ behavior: "smooth", block: "start" });
+        lessonEl2.scrollIntoView({ behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth", block: "start" });
       } else {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth" });
       }
     }
   }
@@ -3346,7 +3355,7 @@
     if (e.target.closest("#brJumpBtn")) {
       const lessonEl2 = document.getElementById("brLesson");
       if (lessonEl2 && typeof lessonEl2.scrollIntoView === "function") {
-        lessonEl2.scrollIntoView({ behavior: "smooth", block: "start" });
+        lessonEl2.scrollIntoView({ behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth", block: "start" });
       }
       return;
     }
@@ -4152,6 +4161,14 @@
     }
   }
 
+  function mockFormatDisplay(msRemaining) {
+    // E-ink: minute granularity only, so the screen repaints once a minute.
+    // Internal ticking/timeout/pause logic is untouched and stays exact.
+    if (window.NihongoEink && window.NihongoEink.isOn()) {
+      return "剩 " + Math.max(1, Math.ceil(Math.max(0, msRemaining) / 60000)) + " 分鐘";
+    }
+    return mockFormatMMSS(msRemaining);
+  }
   function mockFormatMMSS(msRemaining) {
     const secs = Math.ceil(Math.max(0, msRemaining) / 1000);
     const mm = String(Math.floor(secs / 60)).padStart(2, "0");
@@ -4228,7 +4245,8 @@
     }
     const tEl = document.getElementById("mockTimerText");
     if (tEl) {
-      tEl.textContent = mockFormatMMSS(rem);
+      const txt = mockFormatDisplay(rem);
+      if (tEl.textContent !== txt) tEl.textContent = txt;
       tEl.classList.toggle("warn", rem <= 5 * 60 * 1000);
     }
   }
@@ -4495,7 +4513,7 @@
     timerSpan.id = "mockTimerText";
     timerSpan.className = "mock-timer";
     const rem = mockDraft.deadlineAt - Date.now();
-    timerSpan.textContent = mockFormatMMSS(rem);
+    timerSpan.textContent = mockFormatDisplay(rem);
     if (rem <= 5 * 60 * 1000) timerSpan.classList.add("warn");
     const lvBadge = document.createElement("span");
     lvBadge.className = "tag";
@@ -5495,7 +5513,7 @@
     );
   }
 
-  const EXTRA_STORAGE_ALLOW = new Set(["nihongo:pitchMode", "booksOpenGroup", "courseMapOpenPart"]);
+  const EXTRA_STORAGE_ALLOW = new Set(["nihongo:pitchMode", "nihongo:einkMode", "booksOpenGroup", "courseMapOpenPart"]);
   const RECOGNIZED_STATE_KEYS = [
     "masteredHira", "masteredKata", "masteredVocab", "masteredGrammar",
     "masteredKanji", "wrong", "srs", "bestQuiz", "quizCount", "notes",
@@ -5586,6 +5604,7 @@
             }
           }
           try {
+            if (window.NihongoEink && "nihongo:einkMode" in parsed._extraStorage) window.NihongoEink.set(localStorage.getItem("nihongo:einkMode") === "1");
             const pm = localStorage.getItem("nihongo:pitchMode");
             if (pm && ["line", "number", "color", "off"].includes(pm)) {
               pitchMode = pm;
@@ -6147,7 +6166,7 @@
     readingShowZh = false;
     readingHighlightPara = null;
     renderReadingTab();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth" });
   });
   document.getElementById("readingViewer")?.addEventListener("click", async (e) => {
     if (e.target.closest("#readingBackBtn")) {
@@ -6327,7 +6346,7 @@
     const jumpBtn = e.target.closest("[data-jump-search]");
     if (jumpBtn) {
       const targetId = jumpBtn.dataset.jumpSearch;
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth" });
       setTimeout(() => document.getElementById(targetId)?.focus(), 250);
     }
   });
@@ -6337,12 +6356,12 @@
   });
 
   document.getElementById("mobileTopBtn")?.addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth" });
   });
 
   quickFilterBtn?.addEventListener("click", () => {
     const targetId = TAB_SEARCH_MAP[currentActiveTab];
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: window.NihongoEink ? window.NihongoEink.scrollBehavior() : "smooth" });
     if (targetId) setTimeout(() => document.getElementById(targetId)?.focus(), 260);
   });
 

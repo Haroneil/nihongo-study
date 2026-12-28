@@ -155,6 +155,7 @@
       .example-label { min-width: 90px; }
     }
   </style>
+  <script src="js/eink.js"></script>
 </head>
 <body>
   <header class="app-header">
@@ -167,6 +168,7 @@
         </div>
       </a>
       <span class="offline-pill" title="離線就緒"><span class="offline-dot"></span>離線就緒</span>
+      <button type="button" class="seg-btn eink-toggle-btn" data-eink-toggle aria-pressed="false" title="黑白大字、無動畫，啱 BOOX 等 E-ink 閱讀器">E-ink 模式：關</button>
     </div>
   </header>
 
@@ -264,7 +266,8 @@
           const label = document.createElement("span");
           label.className = "example-label";
           label.textContent = word + "・" + meaning;
-          row.append(label, PitchAccent.render(kana, a, mode, true));
+          const effMode = mode === "color" && window.NihongoEink && window.NihongoEink.isOn() ? "line" : mode;
+          row.append(label, PitchAccent.render(kana, a, effMode, true));
           el.append(row);
         }
       }
@@ -277,6 +280,7 @@
       draw();
     });
     draw();
+    window.addEventListener("nihongo:einkchange", draw);
 
     // Pitch listening quiz (v3.4.0): homophones read with が by Kisumi/Asa.
     const QUIZ_GROUPS = [{"kana":"はし","items":[{"id":"q0-0","jp":"橋","accent":2,"zh":"橋樑"},{"id":"q0-1","jp":"箸","accent":1,"zh":"筷子"},{"id":"q0-2","jp":"端","accent":0,"zh":"邊緣"}]},{"kana":"あめ","items":[{"id":"q1-0","jp":"雨","accent":1,"zh":"雨"},{"id":"q1-1","jp":"飴","accent":0,"zh":"糖"}]},{"kana":"かき","items":[{"id":"q2-0","jp":"柿","accent":0,"zh":"柿子"},{"id":"q2-1","jp":"牡蠣","accent":1,"zh":"蠔"}]},{"kana":"かみ","items":[{"id":"q3-0","jp":"紙","accent":2,"zh":"紙"},{"id":"q3-1","jp":"神","accent":1,"zh":"神"}]},{"kana":"いま","items":[{"id":"q4-0","jp":"今","accent":1,"zh":"而家"},{"id":"q4-1","jp":"居間","accent":2,"zh":"客廳"}]},{"kana":"さけ","items":[{"id":"q5-0","jp":"酒","accent":0,"zh":"酒"},{"id":"q5-1","jp":"鮭","accent":1,"zh":"三文魚"}]},{"kana":"はな","items":[{"id":"q6-0","jp":"花","accent":2,"zh":"花"},{"id":"q6-1","jp":"鼻","accent":0,"zh":"鼻"}]},{"kana":"かえる","items":[{"id":"q7-0","jp":"帰る","accent":1,"zh":"返去"},{"id":"q7-1","jp":"変える","accent":0,"zh":"改變"}]},{"kana":"かう","items":[{"id":"q8-0","jp":"買う","accent":0,"zh":"買"},{"id":"q8-1","jp":"飼う","accent":1,"zh":"飼養"}]},{"kana":"きる","items":[{"id":"q9-0","jp":"着る","accent":0,"zh":"著（衫）"},{"id":"q9-1","jp":"切る","accent":1,"zh":"切"}]},{"kana":"いし","items":[{"id":"q10-0","jp":"石","accent":2,"zh":"石頭"},{"id":"q10-1","jp":"意思","accent":1,"zh":"意思"}]},{"kana":"あき","items":[{"id":"q11-0","jp":"秋","accent":1,"zh":"秋天"},{"id":"q11-1","jp":"空き","accent":0,"zh":"空位"}]},{"kana":"あさ","items":[{"id":"q12-0","jp":"朝","accent":1,"zh":"朝早"},{"id":"q12-1","jp":"麻","accent":2,"zh":"麻"}]},{"kana":"うみ","items":[{"id":"q13-0","jp":"海","accent":1,"zh":"海"},{"id":"q13-1","jp":"膿","accent":2,"zh":"膿"}]}];
@@ -336,6 +340,7 @@
           quizAnswered++;
           const right = opt.id === item.id;
           if (right) quizCorrect++;
+          b.classList.add(right ? "correct" : "wrong");
           b.style.background = right ? "var(--success-soft)" : "var(--primary-soft)";
           document.getElementById("quizFeedback").textContent = right
             ? `✓ 答啱！${item.jp}（${group.kana}）[${item.accent}] ＝ ${item.zh}`
