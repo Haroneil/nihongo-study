@@ -2000,6 +2000,7 @@
 
       <div class="search-row filter-row">
         <select class="input-box" id="vocabCatSelect" aria-label="主題分類"><option value="all">全部主題</option></select>
+        <select class="input-box" id="vocabPosSelect" aria-label="詞性分類"><option value="all">全部詞性</option><option value="noun">名詞</option><option value="verb">動詞</option><option value="i-adjective">い形容詞</option><option value="na-adjective">な形容詞</option><option value="adverb">副詞</option><option value="conjunction">接續詞</option><option value="interjection">感嘆詞</option><option value="pronoun">代名詞</option><option value="counter">量詞（助數詞）</option><option value="particle">助詞</option><option value="adnominal">連體詞</option><option value="expression">慣用表達</option></select>
         <select class="input-box" id="vocabSortSelect" aria-label="排列方式">
           <option value="random">🔀 隨機排列（每次不同）</option>
           <option value="level-random">📊 按級數 N5→N1（組內隨機）</option>
@@ -2928,6 +2929,7 @@
     let selectedKanaId = "a";
     let vocabLevel = "ALL";
     let vocabCat = "all";
+    let vocabPos = "all";
     let vocabQuery = "";
     let grammarLevel = "ALL";
     let grammarQuery = "";

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.14";
+  const APP_VER = "v3.14.15";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.29";
@@ -909,6 +909,7 @@
         const matchCat = v.cat === vocabCat || (Array.isArray(v.cats) && v.cats.includes(vocabCat));
         if (!matchCat) return false;
       }
+      if (vocabPos !== "all" && v.pos !== vocabPos) return false;
       if (!q) return true;
       const exHit = Array.isArray(v.ex) && v.ex.some((ex) => {
         const jp = ex && ex[0] ? stripRuby(ex[0]).toLowerCase() : "";
@@ -1083,6 +1084,10 @@
   });
   document.getElementById("vocabCatSelect")?.addEventListener("change", (e) => {
     vocabCat = e.target.value;
+    refreshVocab(true);
+  });
+  document.getElementById("vocabPosSelect")?.addEventListener("change", (e) => {
+    vocabPos = e.target.value;
     refreshVocab(true);
   });
   document.getElementById("vocabSearch")?.addEventListener(
