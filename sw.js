@@ -1,4 +1,4 @@
-const APP_VERSION = "v3.14.15";
+const APP_VERSION = "v3.15.0";
 const CACHE_CORE = "nihongo-core-" + APP_VERSION;
 const CACHE_DATA = "nihongo-data-" + APP_VERSION;
 const CACHE_PACKS = "nihongo-packs-v1";
@@ -28,6 +28,7 @@ const DATA_ASSETS = [
   "./data/license-pitch-accent.txt",
   "./data/grammar_deep.json",
   "./data/reading.json",
+  "./data/practice.json",
   "./data/vocab_n5.json",
   "./data/vocab_n4.json",
   "./data/vocab_n3.json",

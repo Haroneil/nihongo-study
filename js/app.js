@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const APP_VER = "v3.14.15";
+  const APP_VER = "v3.15.0";
   // Date-based content version shown in the progress tab (reconciled at push time).
   // APP_VER stays the cache key and is left untouched.
   const APP_VERSION = "2026.12.29";
@@ -6259,6 +6259,8 @@
     } else if (tab === "kanji" && !tabLoaded.kanji) {
       tabLoaded.kanji = true;
       refreshKanji();
+    } else if (tab === "workshop") {
+      renderWorkshop();
     } else if (tab === "reading") {
       renderReadingTab();
     } else if (tab === "books" && !tabLoaded.books) {
@@ -6514,6 +6516,215 @@
       switchToTab("quiz", true);
     }
   });
+
+  // ---- 練習工房：句子重組 / 填充 / JLPT短測 / 時鐘 / 數字生成器 ----
+  const WS = { mode: "reorder", level: "N5", data: null, q: null, picked: [], score: 0, total: 0,
+    short: null, clockH: 9, clockM: 30, numStr: "", packs: {} };
+  const WS_HOUR_KANA = {1:"いちじ",2:"にじ",3:"さんじ",4:"よじ",5:"ごじ",6:"ろくじ",7:"しちじ",8:"はちじ",9:"くじ",10:"じゅうじ",11:"じゅういちじ",12:"じゅうにじ"};
+  const WS_MIN1 = {1:"いっぷん",2:"にふん",3:"さんぷん",4:"よんぷん",5:"ごふん",6:"ろっぷん",7:"ななふん",8:"はっぷん",9:"きゅうふん"};
+  function wsMinKana(m){ if(!m) return ""; if(m<10) return WS_MIN1[m];
+    const t=Math.floor(m/10)*10,o=m%10;
+    const tens={10:"じゅっ",20:"にじゅっ",30:"さんじゅっ",40:"よんじゅっ",50:"ごじゅっ"}[t];
+    return o===0? tens+"ぷん" : wsNumKana(t)+WS_MIN1[o]; }
+  const WS_ONES=["","いち","に","さん","よん","ご","ろく","なな","はち","きゅう"];
+  function wsUnder10000(x){ let s=""; const th=Math.floor(x/1000),h=Math.floor(x%1000/100),t=Math.floor(x%100/10),o=x%10;
+    if(th) s+=({1:"せん",3:"さんぜん",8:"はっせん"})[th]||WS_ONES[th]+"せん";
+    if(h) s+=({1:"ひゃく",3:"さんびゃく",6:"ろっぴゃく",8:"はっぴゃく"})[h]||WS_ONES[h]+"ひゃく";
+    if(t) s+= t===1?"じゅう":WS_ONES[t]+"じゅう";
+    if(o) s+=WS_ONES[o]; return s; }
+  function wsNumKana(n){ if(n===0) return "れい";
+    const oku=Math.floor(n/1e8),man=Math.floor(n%1e8/1e4),rest=n%1e4; let s="";
+    if(oku) s+=wsUnder10000(oku)+"おく";
+    if(man) s+=wsUnder10000(man)+"まん";
+    if(rest) s+=wsUnder10000(rest); return s; }
+  function wsNumParts(n){ if(n===0) return ["part-num-0"];
+    const parts=[]; const groups=[[Math.floor(n/1e8),"part-oku"],[Math.floor(n%1e8/1e4),"part-man"],[n%1e4,null]];
+    for(const [g,unit] of groups){ if(!g) continue;
+      const th=Math.floor(g/1000)*1000,h=Math.floor(g%1000/100)*100,t=Math.floor(g%100/10)*10,o=g%10;
+      [th,h,t,o].forEach(v=>{ if(v) parts.push("part-num-"+v); });
+      if(unit) parts.push(unit); }
+    return parts; }
+  async function wsPack(name){ if(!WS.packs[name]){ try{ WS.packs[name]=await fetchJSON("./audio/"+name); }catch(e){ WS.packs[name]={}; } } return WS.packs[name]; }
+  let wsAudio=null;
+  async function wsPlayKeys(packName,keys,fallbackText){
+    const pack=await wsPack(packName); const clips=keys.filter(k=>pack[k]);
+    if(!clips.length){ if(fallbackText&&typeof speakJP==="function") speakJP(fallbackText); return; }
+    let i=0; const next=()=>{ if(i>=clips.length) return;
+      wsAudio=new Audio("data:audio/mpeg;base64,"+pack[clips[i++]]);
+      wsAudio.onended=next; wsAudio.onerror=next; wsAudio.play().catch(()=>{}); };
+    if(wsAudio){ try{wsAudio.pause();}catch(e){} } next(); }
+  function wsWrong(id,label,prompt,answer,explain){
+    const w={id,level:WS.level,typeLabel:label,prompt,options:[answer],answer,explain,speak:""};
+    state.wrong=(state.wrong||[]).filter(x=>x.id!==id); state.wrong.push(w);
+    state.wrong=state.wrong.slice(-300); syncWrongToSrs(); saveState(); updateSrsBadges(); }
+  async function wsEnsureData(){ if(!WS.data) WS.data=await fetchJSON("./data/practice.json"); }
+  function wsBody(){ return document.getElementById("wsBody"); }
+  async function renderWorkshop(){
+    document.getElementById("wsLevelRow").style.display = (WS.mode==="clock"||WS.mode==="number")?"none":"flex";
+    if(WS.mode==="reorder") return wsRenderReorder();
+    if(WS.mode==="fill") return wsRenderFill();
+    if(WS.mode==="short") return wsRenderShortStart();
+    if(WS.mode==="clock") return wsRenderClock();
+    if(WS.mode==="number") return wsRenderNumber();
+  }
+  async function wsRenderReorder(){
+    await wsEnsureData(); const pool=WS.data[WS.level].reorder;
+    const q=pool[Math.floor(Math.random()*pool.length)]; WS.q=q; WS.picked=[];
+    const shuffled=shuffle(q.chunks.map((c,i)=>({c,i})));
+    if(shuffled.every((x,i)=>x.i===i)) shuffled.reverse();
+    wsBody().innerHTML=`<p style="color:var(--text-muted)">撳詞塊排返正確語序（${WS.level}，共 ${pool.length} 題隨機）。翻譯：${esc(q.zh)}</p>
+      <div id="wsPicked" class="ws-row" style="min-height:52px;border:1px dashed var(--border);border-radius:10px;padding:8px"></div>
+      <div class="ws-row">${shuffled.map(x=>`<button type="button" class="ws-chunk" data-wschunk="${x.i}">${esc(x.c)}</button>`).join("")}</div>
+      <div class="ws-row"><button type="button" class="ws-btn" id="wsUndo">↩ 退一格</button>
+      <button type="button" class="ws-btn primary" id="wsCheck">檢查</button>
+      <button type="button" class="ws-btn" id="wsNext">下一題</button></div><div class="ws-fb" id="wsFb"></div>`;
+    wsBody().querySelectorAll("[data-wschunk]").forEach(b=>b.onclick=()=>{ WS.picked.push(+b.dataset.wschunk); b.disabled=true; wsDrawPicked(); });
+    document.getElementById("wsUndo").onclick=()=>{ const i=WS.picked.pop();
+      wsBody().querySelectorAll("[data-wschunk]").forEach(b=>{ if(+b.dataset.wschunk===i) b.disabled=false; }); wsDrawPicked(); };
+    document.getElementById("wsNext").onclick=wsRenderReorder;
+    document.getElementById("wsCheck").onclick=()=>{
+      const ok=WS.picked.length===q.chunks.length && WS.picked.every((v,i)=>v===i);
+      const sentence=q.chunks.join("");
+      document.getElementById("wsFb").innerHTML=(ok?"✓ 答啱！":"✗ 正確語序："+esc(sentence))+
+        `<br>${esc(q.note)} <button type="button" class="ws-btn" id="wsSpeak">🔊 讀一次</button>`;
+      const sp=document.getElementById("wsSpeak"); if(sp) sp.onclick=()=>speakJP(sentence);
+      if(!ok) wsWrong("ws-reorder:"+WS.level+":"+sentence,"句子重組",q.zh+"（詞塊："+shuffle(q.chunks.slice()).join("／")+"）",sentence,q.note);
+    };
+  }
+  function wsDrawPicked(){ document.getElementById("wsPicked").innerHTML=
+    WS.picked.map(i=>`<span class="ws-chunk">${esc(WS.q.chunks[i])}</span>`).join("")||'<span style="color:var(--text-muted)">（未揀）</span>'; }
+  async function wsRenderFill(){
+    await wsEnsureData(); const pool=WS.data[WS.level].fill;
+    const q=pool[Math.floor(Math.random()*pool.length)]; WS.q=q;
+    const opts=shuffle(q.options.slice());
+    wsBody().innerHTML=`<p style="color:var(--text-muted)">揀啱嘅字填入空格（${WS.level}，共 ${pool.length} 題隨機）。</p>
+      <div class="ws-big" style="font-size:24px">${esc(q.sentence)}</div>
+      ${opts.map(o=>`<button type="button" class="ws-opt" data-wsopt="${esc(o)}">${esc(o)}</button>`).join("")}
+      <div class="ws-row"><button type="button" class="ws-btn" id="wsNext">下一題</button></div><div class="ws-fb" id="wsFb"></div>`;
+    document.getElementById("wsNext").onclick=wsRenderFill;
+    wsBody().querySelectorAll("[data-wsopt]").forEach(b=>b.onclick=()=>{
+      const ok=b.dataset.wsopt===q.answer;
+      document.getElementById("wsFb").innerHTML=(ok?"✓ 答啱！":"✗ 正確答案："+esc(q.answer))+
+        `<br>${esc(q.sentence.replace("___",q.answer))}（${esc(q.zh)}）<br>${esc(q.note)}`;
+      if(!ok) wsWrong("ws-fill:"+WS.level+":"+q.sentence,"填充",q.sentence,q.answer,q.note);
+    });
+  }
+  function wsRenderShortStart(){
+    wsBody().innerHTML=`<p style="color:var(--text-muted)">JLPT ${WS.level} 短測：10 題、10 分鐘，由現有練習題庫抽題。交卷後錯題入錯題簿。</p>
+      <div class="ws-row"><button type="button" class="ws-btn primary" id="wsShortStart">開始短測</button></div>`;
+    document.getElementById("wsShortStart").onclick=wsStartShort;
+  }
+  async function wsStartShort(){
+    await ensureExercises(WS.level);
+    const pool=(exByLevel[WS.level]||[]).filter(e=>e.q&&Array.isArray(e.c)&&e.c.includes(e.a));
+    const qs=shuffle(pool.slice()).slice(0,10);
+    WS.short={qs,idx:0,answers:[],deadline:Date.now()+10*60*1000,timer:null};
+    wsShortQuestion();
+    WS.short.timer=setInterval(()=>{ const el=document.getElementById("wsTimer"); if(!el){clearInterval(WS.short.timer);return;}
+      const left=Math.max(0,WS.short.deadline-Date.now());
+      el.textContent="⏱ "+Math.floor(left/60000)+":"+String(Math.floor(left%60000/1000)).padStart(2,"0");
+      if(left<=0) wsFinishShort(); },500);
+  }
+  function wsShortQuestion(){
+    const s=WS.short,q=s.qs[s.idx]; const opts=shuffle(q.c.slice());
+    wsBody().innerHTML=`<p style="color:var(--text-muted)">第 ${s.idx+1} / ${s.qs.length} 題　<span id="wsTimer">⏱ 10:00</span></p>
+      <div class="ws-big" style="font-size:22px">${esc(stripRuby(q.q))}</div>
+      ${opts.map(o=>`<button type="button" class="ws-opt" data-wsshort="${esc(o)}">${esc(stripRuby(o))}</button>`).join("")}`;
+    wsBody().querySelectorAll("[data-wsshort]").forEach(b=>b.onclick=()=>{
+      s.answers.push(b.dataset.wsshort); s.idx++;
+      if(s.idx>=s.qs.length) wsFinishShort(); else wsShortQuestion(); });
+  }
+  function wsFinishShort(){
+    const s=WS.short; if(!s) return; clearInterval(s.timer);
+    let score=0; const rows=s.qs.map((q,i)=>{ const ok=s.answers[i]===q.a; if(ok)score++;
+      else wsWrong("ws-short:"+q.id,"JLPT短測 "+WS.level,stripRuby(q.q),stripRuby(q.a),q.x||"");
+      return `<p>${ok?"✓":"✗"} ${esc(stripRuby(q.q))}<br>正確答案：${esc(stripRuby(q.a))}${q.x?"<br>"+esc(q.x):""}</p>`; }).join("");
+    wsBody().innerHTML=`<div class="ws-big">${score} / ${s.qs.length}</div>${rows}
+      <div class="ws-row"><button type="button" class="ws-btn primary" id="wsShortAgain">再嚟一次</button></div>`;
+    document.getElementById("wsShortAgain").onclick=wsStartShort; WS.short=null;
+  }
+  function wsClockSvg(h,m){
+    const ha=(h%12)*30+m*0.5, ma=m*6;
+    let ticks=""; for(let i=0;i<12;i++){ const a=i*30*Math.PI/180;
+      ticks+=`<line x1="${100+78*Math.sin(a)}" y1="${100-78*Math.cos(a)}" x2="${100+88*Math.sin(a)}" y2="${100-88*Math.cos(a)}" stroke="var(--text)" stroke-width="3"/>`; }
+    return `<svg viewBox="0 0 200 200" style="width:min(260px,80vw);display:block;margin:0 auto" role="img" aria-label="時鐘">
+      <circle cx="100" cy="100" r="94" fill="var(--surface)" stroke="var(--border)" stroke-width="3"/>${ticks}
+      <line x1="100" y1="100" x2="${100+52*Math.sin(ha*Math.PI/180)}" y2="${100-52*Math.cos(ha*Math.PI/180)}" stroke="var(--text)" stroke-width="7" stroke-linecap="round"/>
+      <line x1="100" y1="100" x2="${100+78*Math.sin(ma*Math.PI/180)}" y2="${100-78*Math.cos(ma*Math.PI/180)}" stroke="var(--primary)" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="6" fill="var(--text)"/></svg>`;
+  }
+  function wsRenderClock(){
+    const h=WS.clockH,m=WS.clockM;
+    const kana=WS_HOUR_KANA[h]+(m===30?"はん":wsMinKana(m));
+    wsBody().innerHTML=`<p style="color:var(--text-muted);text-align:center">撳 +/- 調時間（逐分鐘），或者撳鐘面設定分針位置；調好撳發音，Asa 讀畀你聽。5 分鐘格同半點係完整錄音，其餘分鐘由時+分構件連播。</p>
+      <div id="wsClockFace">${wsClockSvg(h,m)}</div>
+      <div class="ws-big">${h}:${String(m).padStart(2,"0")}</div>
+      <p style="text-align:center;font-size:19px">${h}時${m===0?"":m===30?"半":m+"分"}　${esc(kana)}</p>
+      <div class="ws-row">
+        <button type="button" class="ws-btn" data-wsclock="h-1">時 −</button>
+        <button type="button" class="ws-btn" data-wsclock="h+1">時 +</button>
+        <button type="button" class="ws-btn" data-wsclock="m-5">分 −5</button>
+        <button type="button" class="ws-btn" data-wsclock="m-1">分 −1</button>
+        <button type="button" class="ws-btn" data-wsclock="m+1">分 +1</button>
+        <button type="button" class="ws-btn" data-wsclock="m+5">分 +5</button>
+      </div>
+      <div class="ws-row"><button type="button" class="ws-btn primary" id="wsClockSpeak">🔊 Asa 發音</button>
+      <button type="button" class="ws-btn" id="wsClockNow">而家時間</button></div>`;
+    wsBody().querySelectorAll("[data-wsclock]").forEach(b=>b.onclick=()=>{
+      const [k,d]=[b.dataset.wsclock[0],parseInt(b.dataset.wsclock.slice(1),10)];
+      if(k==="h") WS.clockH=((WS.clockH-1+d)%12+12)%12+1;
+      else WS.clockM=((WS.clockM+d)%60+60)%60;
+      wsRenderClock(); });
+    document.getElementById("wsClockFace").onclick=(e)=>{
+      const r=e.currentTarget.getBoundingClientRect();
+      const x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
+      let ang=Math.atan2(x,-y)*180/Math.PI; if(ang<0)ang+=360;
+      WS.clockM=Math.round(ang/6)%60; wsRenderClock(); };
+    document.getElementById("wsClockNow").onclick=()=>{ const d=new Date();
+      WS.clockH=d.getHours()%12||12; WS.clockM=d.getMinutes(); wsRenderClock(); };
+    document.getElementById("wsClockSpeak").onclick=async()=>{
+      if(m===30) return wsPlayKeys("workshop-clock.json",["clock-"+h+"-han"],kana);
+      if(m%5===0) return wsPlayKeys("workshop-clock.json",["clock-"+h+"-"+m],kana);
+      const pack=await wsPack("workshop-parts.json");
+      const keys=["part-hour-"+h]; if(m) keys.push("part-min-"+m);
+      wsPlayKeys("workshop-parts.json",keys,kana); };
+  }
+  function wsRenderNumber(){
+    const str=WS.numStr, n=str===""?null:parseInt(str,10);
+    const kana=n===null?"":wsNumKana(n);
+    wsBody().innerHTML=`<p style="color:var(--text-muted);text-align:center">打數字（0–999,999,999，即 9億9999萬9999 以內），撳發音 Asa 讀出嚟。常用數字係完整錄音，其餘由構件連播。</p>
+      <div class="ws-big">${str===""?"0":Number(str).toLocaleString("en-US")}</div>
+      <p style="text-align:center;font-size:19px;min-height:28px">${esc(kana)}</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto">
+      ${[1,2,3,4,5,6,7,8,9].map(d=>`<button type="button" class="ws-key" data-wskey="${d}">${d}</button>`).join("")}
+      <button type="button" class="ws-key" data-wskey="C">C</button>
+      <button type="button" class="ws-key" data-wskey="0">0</button>
+      <button type="button" class="ws-key" data-wskey="B">⌫</button></div>
+      <div class="ws-row"><button type="button" class="ws-btn primary" id="wsNumSpeak">🔊 Asa 發音</button></div>
+      <div class="ws-fb" id="wsFb" style="text-align:center"></div>`;
+    wsBody().querySelectorAll("[data-wskey]").forEach(b=>b.onclick=()=>{
+      const k=b.dataset.wskey;
+      if(k==="C") WS.numStr=""; else if(k==="B") WS.numStr=WS.numStr.slice(0,-1);
+      else if(WS.numStr.length<9) WS.numStr=(WS.numStr==="0"?"":WS.numStr)+k;
+      else { document.getElementById("wsFb").textContent="最多 9 位數（999,999,999）。"; return; }
+      wsRenderNumber(); });
+    document.getElementById("wsNumSpeak").onclick=async()=>{
+      const val=WS.numStr===""?0:parseInt(WS.numStr,10);
+      const packName=val<=1000?"workshop-num1.json":"workshop-num2.json";
+      const pack=await wsPack(packName);
+      if(pack["num-"+val]) return wsPlayKeys(packName,["num-"+val],wsNumKana(val));
+      wsPlayKeys("workshop-parts.json",wsNumParts(val),wsNumKana(val)); };
+  }
+  document.getElementById("wsModeSwitch")?.addEventListener("click",(e)=>{
+    const b=e.target.closest("[data-wsmode]"); if(!b) return;
+    WS.mode=b.dataset.wsmode;
+    document.querySelectorAll("#wsModeSwitch .seg-btn").forEach(x=>x.classList.toggle("active",x===b));
+    renderWorkshop(); });
+  document.getElementById("wsLevelRow")?.addEventListener("click",(e)=>{
+    const b=e.target.closest("[data-wslevel]"); if(!b) return;
+    WS.level=b.dataset.wslevel;
+    document.querySelectorAll("#wsLevelRow .cat-pill").forEach(x=>x.classList.toggle("active",x===b));
+    renderWorkshop(); });
 
   // ---- Initial Boot ----
   renderKanaGrid();

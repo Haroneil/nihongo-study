@@ -1832,7 +1832,16 @@
         max-height: none;
       }
     }
-  </style>
+      .ws-chunk{padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:17px;cursor:pointer}
+    .ws-chunk:disabled{opacity:.35}
+    .ws-opt{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:16px;cursor:pointer}
+    .ws-big{font-size:34px;font-weight:700;text-align:center;margin:10px 0}
+    .ws-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px 0}
+    .ws-btn{padding:10px 18px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;cursor:pointer}
+    .ws-btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .ws-key{padding:16px 0;font-size:22px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);cursor:pointer}
+    .ws-fb{margin-top:12px;font-size:15px;line-height:1.7}
+</style>
   <link rel="manifest" href="./manifest.json" />
   <script src="js/eink.js"></script>
 </head>
@@ -1875,6 +1884,7 @@
       <button class="nav-btn" data-tab="books">教材冊</button>
       <button class="nav-btn" data-tab="reading">長文讀解</button>
       <button class="nav-btn" data-tab="flashcards">閃卡與小測</button>
+      <button class="nav-btn" data-tab="workshop">練習工房</button>
       <a class="nav-btn" href="pitch-accent.html" style="text-decoration:none;">高低重音</a>
       <a class="nav-btn" href="dialogue.html" style="text-decoration:none;">情境對話</a>
       <button class="nav-btn" data-tab="progress">進度與離線設定</button>
@@ -2330,6 +2340,29 @@
     </section>
 
     <!-- TAB 6: PROGRESS & OFFLINE -->
+        <section class="tab-panel" id="tab-workshop">
+      <div class="panel-header"><div>
+        <h2 class="panel-title">🧩 練習工房</h2>
+        <p class="panel-desc">句子重組、填充、JLPT 短測，仲有 Asa 配音嘅時鐘同數字生成器。</p>
+      </div></div>
+      <div class="segmented" id="wsModeSwitch" style="flex-wrap:wrap;margin-bottom:12px;">
+        <button type="button" class="seg-btn active" data-wsmode="reorder">句子重組</button>
+        <button type="button" class="seg-btn" data-wsmode="fill">填充</button>
+        <button type="button" class="seg-btn" data-wsmode="short">JLPT 短測</button>
+        <button type="button" class="seg-btn" data-wsmode="clock">🕐 時鐘生成器</button>
+        <button type="button" class="seg-btn" data-wsmode="number">🔢 數字生成器</button>
+      </div>
+      <div class="card" style="padding:16px;">
+        <div id="wsLevelRow" class="cat-pills" style="margin-bottom:12px;">
+          <button type="button" class="cat-pill active" data-wslevel="N5">N5</button>
+          <button type="button" class="cat-pill" data-wslevel="N4">N4</button>
+          <button type="button" class="cat-pill" data-wslevel="N3">N3</button>
+          <button type="button" class="cat-pill" data-wslevel="N2">N2</button>
+          <button type="button" class="cat-pill" data-wslevel="N1">N1</button>
+        </div>
+        <div id="wsBody"></div>
+      </div>
+    </section>
     <section class="tab-panel" id="tab-progress">
       <div class="panel-header">
         <div>
@@ -2483,6 +2516,7 @@
         <button type="button" class="mobile-sheet-item" data-mtab="books"><span class="ms-ico">📚</span><span>教材冊</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="reading"><span class="ms-ico">📰</span><span>長文讀解</span></button>
         <button type="button" class="mobile-sheet-item" data-mtab="flashcards"><span class="ms-ico">🃏</span><span>閃卡與小測</span></button>
+        <button type="button" class="mobile-sheet-item" data-mtab="workshop"><span class="ms-ico">🧩</span><span>練習工房</span></button>
         <a class="mobile-sheet-item" href="pitch-accent.html" style="text-decoration:none;"><span class="ms-ico">🎵</span><span>高低重音</span></a>
         <a class="mobile-sheet-item" href="dialogue.html" style="text-decoration:none;"><span class="ms-ico">💬</span><span>情境對話</span></a>
         <button type="button" class="mobile-sheet-item" data-mtab="progress"><span class="ms-ico">⚙️</span><span>進度離線</span></button>
